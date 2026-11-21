@@ -115,29 +115,34 @@ int QSSortSpritesByZ(const void* X, const void* Y)
     return(0);
 }
 
-bool PoolCanBeShrunk(void* Array, uint32 AllocatedElements, uint32 AllocatedSize, Engine* Engine)
+bool PoolMustExpand(Pool* Pool)
 {
-    return((AllocatedSize - AllocatedElements) >= MIN_ALLOCATE && (AllocatedSize - MIN_ALLOCATE) > MIN_ALLOCATE);
+    return(Pool->UsedElements+1 > Pool->AllocatedElements);
 }
 
-void* FindOpenResourceSpace(void* Pool, uint32 PoolSize, size_t Size)
+bool PoolCanBeShrunk(Pool* Pool)
 {
-    for(uint32 i = 0; i < PoolSize; i += Size)
+    return((Pool->AllocatedElements - Pool->UsedElements) >= Pool->AllocationThreshold && (Pool->AllocatedElements - Pool->AllocationThreshold) > Pool->AllocationThreshold);
+}
+
+void* FindOpenResourceSpace(Pool* Pool)
+{
+    for(sysuint i = 0; i < Pool->AllocatedElements; i++)
     {
-        if(!*(bytepointer)(Pool+i))
+        if(!((Object*)(Pool->BasePointer+(i*Pool->ElementSize)))->IsUsed)
         {
-            return(Pool+i);
+            return(Pool->BasePointer+(i*Pool->ElementSize));
         }
     }
     return(NULL);
 }
 
-uint32 FindOpenReferenceSpace(void* Pool, uint32 AllocatedReferenceMemory)
+sysuint FindOpenReferenceSpace(Pool* Pool)
 {
-    void** RealPool = (void**)Pool;
-    for(uint32 i = 0; i < AllocatedReferenceMemory; i++)
+    void** RealPointer = (void**)Pool->BasePointer;
+    for(sysuint i = 0; i < Pool->AllocatedElements; i++)
     {
-        if(!RealPool[i])
+        if(!RealPointer[i])
         {
             return(i);
         }
@@ -145,12 +150,12 @@ uint32 FindOpenReferenceSpace(void* Pool, uint32 AllocatedReferenceMemory)
     return(SENTINEL_OBJECT);
 }
 
-void RebuildReferences(void* ReferencePool, void* Pool, size_t SizeOfObject, uint32 AllocatedResources)
+void RebuildReferences(Pool* Objects, Pool* References)
 {
-    Object** RP = (Object**)ReferencePool;
-    for(uint32 i = 0; i < AllocatedResources; i++)
+    Object** RP = (Object**)References->BasePointer;
+    for(sysuint i = 0; i < Objects->AllocatedElements; i++)
     {
-        Object* O = Pool+((uint64)i*(uint64)SizeOfObject);
+        Object* O = (Object*)(Objects->BasePointer+(i*Objects->ElementSize));
         if(O->IsUsed)
         {
             RP[O->ReferenceIndex] = O;
@@ -158,338 +163,186 @@ void RebuildReferences(void* ReferencePool, void* Pool, size_t SizeOfObject, uin
     }
 }
 
-int8 InitResourcePool(ResourceInfo ResourceInfo, Engine* Engine)
+int8 InitPool(Pool* Pool, Engine* Engine)
 {
-    const char Name[] = "InitResourcePool";
-    const char Parameters[] = "(ResourceInfo ResourceInfo: 0x%p, Engine* Engine: 0x%p)";
+    const char Name[] = "InitPool";
+    const char Parameters[] = "(Pool* Pool: 0x%p, Engine* Engine: 0x%p)";
     if(Engine)
     {
-        if(ResourceInfo.Pointer && ResourceInfo.AllocatedResourceMemory && ResourceInfo.NumberOfResources)
+        if(Pool)
         {
-            *(void**)ResourceInfo.Pointer = OSMemoryAllocate(MIN_ALLOCATE*ResourceInfo.SizeOfResource);
-            if(!*(void**)ResourceInfo.Pointer)
+            Pool->BasePointer = OSMemoryAllocate(Pool->AllocationThreshold*Pool->ElementSize);
+            if(!Pool->BasePointer)
             {
                 Error Error = {ERROR_MEMORY,"\0","Failed to allocate memory!","\0","\0"};
                 snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-                snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,&ResourceInfo,Engine);
-                snprintf(Error.Description,STRING_BUFFER_SIZE,"OSMemoryAllocate failed and returned 0x%p",*(void**)ResourceInfo.Pointer);
+                snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Pool,Engine);
+                snprintf(Error.Description,STRING_BUFFER_SIZE,"OSMemoryAllocate failed and returned 0x%p",Pool->BasePointer);
                 ThrowError(&Error,Engine);
                 return(ERROR_MEMORY);
             }
 
-            *(uint32*)ResourceInfo.AllocatedResourceMemory = MIN_ALLOCATE;
-            *(uint32*)ResourceInfo.NumberOfResources = 0;
-            return(RETURN_SUCCESS);
-        }       
-    }
-    return(ERROR_INVALID_ENGINE);
-}
-
-int8 ExtendResourcePool(ResourceInfo ResourceInfo, Engine* Engine)
-{
-    const char Name[] = "ExtendResourcePool";
-    const char Parameters[] = "(ResourceInfo ResourceInfo: 0x%p, Engine* Engine: 0x%p)";
-    if(Engine)
-    {
-        if(ResourceInfo.Pointer && ResourceInfo.AllocatedResourceMemory && ResourceInfo.NumberOfResources)
-        {
-            void** OldPtr = *(void**)ResourceInfo.Pointer;
-            uint32 OldSize = *(uint32*)ResourceInfo.AllocatedResourceMemory*ResourceInfo.SizeOfResource;
-            uint32 NewSize = (*(uint32*)ResourceInfo.AllocatedResourceMemory+MIN_ALLOCATE)*ResourceInfo.SizeOfResource;
-            *(void**)ResourceInfo.Pointer = OSMemoryAllocate(NewSize);
-            if(!*(void**)ResourceInfo.Pointer)
-            {
-                Error Error = {ERROR_MEMORY,"\0","Failed to allocate memory!","\0","\0"};
-                snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-                snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,&ResourceInfo,Engine);
-                snprintf(Error.Description,STRING_BUFFER_SIZE,"OSMemoryAllocate failed and returned 0x%p",*(void**)ResourceInfo.Pointer);
-                ThrowError(&Error,Engine);
-                return(ERROR_MEMORY);
-            }
-
-            memcpy(*(void**)ResourceInfo.Pointer,OldPtr,OldSize);
-            OSMemoryFree(OldPtr,OldSize);
-            *(uint32*)ResourceInfo.AllocatedResourceMemory += MIN_ALLOCATE;
-
+            Pool->AllocatedElements = Pool->AllocationThreshold;
+            Pool->UsedElements = 0;
             return(RETURN_SUCCESS);
         }
-        Error Error = {ERROR_INVALID_PARAMETER,"\0","Invalid resource info!","\0","\0"};
+        Error Error = {ERROR_INVALID_PARAMETER,"\0","Invalid pool!","\0","\0"};
         snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,&ResourceInfo,Engine);
-        snprintf(Error.Description,STRING_BUFFER_SIZE,"Caller passed in an invalid ResourceInfo struct. If this was not you, file a bug report. If it was you, stop.");
+        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Pool,Engine);
+        snprintf(Error.Description,STRING_BUFFER_SIZE,"Caller passed in an invalid pool. If this was not you, file a bug report. If it was you, stop.");
         ThrowError(&Error,Engine);
         return(ERROR_INVALID_PARAMETER);
     }
     return(ERROR_INVALID_ENGINE);
 }
 
-int8 ShrinkResourcePool(ResourceInfo ResourceInfo, Engine* Engine)
+int8 ExtendPool(Pool* Pool, Engine* Engine)
 {
-    const char Name[] = "ShrinkResourcePool";
-    const char Parameters[] = "(ResourceInfo ResourceInfo: 0x%p, Engine* Engine: 0x%p)";
+    const char Name[] = "ExtendPool";
+    const char Parameters[] = "(Pool* Pool: 0x%p, Engine* Engine: 0x%p)";
     if(Engine)
     {
-        if(ResourceInfo.Pointer && ResourceInfo.AllocatedResourceMemory && ResourceInfo.NumberOfResources)
+        if(Pool && Pool->BasePointer)
         {
-            void** OldPtr = *(void**)ResourceInfo.Pointer;
-            uint32 OldSize = *(uint32*)ResourceInfo.AllocatedResourceMemory*ResourceInfo.SizeOfResource;
-            uint32 NewSize = (*(uint32*)ResourceInfo.AllocatedResourceMemory-MIN_ALLOCATE)*ResourceInfo.SizeOfResource;
-            *(void**)ResourceInfo.Pointer = OSMemoryAllocate(NewSize);
-            if(!*(void**)ResourceInfo.Pointer)
+            void* OldPtr = Pool->BasePointer;
+            sysuint OldSize = Pool->AllocatedElements*Pool->ElementSize;
+            sysuint NewSize = (Pool->AllocatedElements+Pool->AllocationThreshold)*Pool->ElementSize;
+            Pool->BasePointer = OSMemoryAllocate(NewSize);
+            if(!Pool->BasePointer)
             {
                 Error Error = {ERROR_MEMORY,"\0","Failed to allocate memory!","\0","\0"};
                 snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-                snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,&ResourceInfo,Engine);
-                snprintf(Error.Description,STRING_BUFFER_SIZE,"OSMemoryAllocate failed and returned 0x%p",*(void**)ResourceInfo.Pointer);
+                snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Pool,Engine);
+                snprintf(Error.Description,STRING_BUFFER_SIZE,"OSMemoryAllocate failed and returned 0x%p",Pool->BasePointer);
                 ThrowError(&Error,Engine);
                 return(ERROR_MEMORY);
             }
 
-            memcpy(*(void**)ResourceInfo.Pointer,OldPtr,NewSize);
+            memcpy(Pool->BasePointer,OldPtr,OldSize);
             OSMemoryFree(OldPtr,OldSize);
-            *(uint32*)ResourceInfo.AllocatedResourceMemory -= MIN_ALLOCATE;
+            Pool->AllocatedElements += Pool->AllocationThreshold;
 
             return(RETURN_SUCCESS);
         }
-        Error Error = {ERROR_INVALID_PARAMETER,"\0","Invalid resource info!","\0","\0"};
+        Error Error = {ERROR_INVALID_PARAMETER,"\0","Invalid pool!","\0","\0"};
         snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,&ResourceInfo,Engine);
-        snprintf(Error.Description,STRING_BUFFER_SIZE,"Caller passed in an invalid ResourceInfo struct. If this was not you, file a bug report. If it was you, stop.");
+        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Pool,Engine);
+        snprintf(Error.Description,STRING_BUFFER_SIZE,"Caller passed in an invalid pool. If this was not you, file a bug report. If it was you, stop.");
         ThrowError(&Error,Engine);
         return(ERROR_INVALID_PARAMETER);
     }
     return(ERROR_INVALID_ENGINE);
 }
 
-int8 CleanupResourcePool(ResourceInfo ResourceInfo, Engine* Engine)
+int8 ShrinkPool(Pool* Pool, Engine* Engine)
 {
-    const char Name[] = "CleanupResourcePool";
-    const char Parameters[] = "(ResourceInfo ResourceInfo: 0x%p, Engine* Engine: 0x%p)";
+    const char Name[] = "ShrinkPool";
+    const char Parameters[] = "(Pool* Pool: 0x%p, Engine* Engine: 0x%p)";
     if(Engine)
     {
-        if(ResourceInfo.Pointer && ResourceInfo.AllocatedResourceMemory && ResourceInfo.NumberOfResources)
+        if(Pool && Pool->BasePointer)
         {
-            bytepointer Pool = *(void**)ResourceInfo.Pointer;
-            size_t SizeOfResource = ResourceInfo.SizeOfResource;
-            size_t Size = *(uint32*)ResourceInfo.AllocatedResourceMemory*SizeOfResource;
-            
-
-            for(size_t i = 0; i < Size; i += SizeOfResource)
+            void* OldPtr = Pool->BasePointer;
+            sysuint OldSize = Pool->AllocatedElements*Pool->ElementSize;
+            sysuint NewSize = (Pool->AllocatedElements-Pool->AllocationThreshold)*Pool->ElementSize;
+            Pool->BasePointer = OSMemoryAllocate(NewSize);
+            if(!Pool->BasePointer)
             {
-                void* Element = Pool+i;
-                if(!ResourceInfo.IsPointerArray)
+                Error Error = {ERROR_MEMORY,"\0","Failed to allocate memory!","\0","\0"};
+                snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+                snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Pool,Engine);
+                snprintf(Error.Description,STRING_BUFFER_SIZE,"OSMemoryAllocate failed and returned 0x%p",Pool->BasePointer);
+                ThrowError(&Error,Engine);
+                return(ERROR_MEMORY);
+            }
+
+            memcpy(Pool->BasePointer,OldPtr,NewSize);
+            OSMemoryFree(OldPtr,OldSize);
+            Pool->AllocatedElements -= Pool->AllocationThreshold;
+
+            return(RETURN_SUCCESS);
+        }
+        Error Error = {ERROR_INVALID_PARAMETER,"\0","Invalid pool!","\0","\0"};
+        snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Pool,Engine);
+        snprintf(Error.Description,STRING_BUFFER_SIZE,"Caller passed in an invalid pool. If this was not you, file a bug report. If it was you, stop.");
+        ThrowError(&Error,Engine);
+        return(ERROR_INVALID_PARAMETER);
+    }
+    return(ERROR_INVALID_ENGINE);
+}
+
+int8 CleanupPool(Pool* Pool, Engine* Engine)
+{
+    const char Name[] = "CleanupPool";
+    const char Parameters[] = "(Pool* Pool: 0x%p, Engine* Engine: 0x%p)";
+    if(Engine)
+    {
+        if(Pool && Pool->BasePointer)
+        {   
+            sysuint PoolSize = Pool->ElementSize*Pool->AllocatedElements;
+            for(sysuint i = 0; i < Pool->AllocatedElements; i += PoolSize)
+            {
+                void* Element = Pool->BasePointer+i;
+                if(!Pool->PointerElements)
                 {
-                    if(ResourceInfo.FreeFunction)
+                    if(Pool->FreeFunction)
                     {
                         if(((Object*)Element)->IsUsed)
                         {
-                            ResourceInfo.FreeFunction(Element);
+                            Pool->FreeFunction(Element);
                         }
                     }
                 }
                 else
                 {
-                    if(ResourceInfo.FreeFunction)
+                    if(Pool->FreeFunction)
                     {
-                        ResourceInfo.FreeFunction(*(void**)Element);
+                        Pool->FreeFunction(*(void**)Element);
                     }
                 }
             }
-            OSMemoryFree(Pool,Size);
+            OSMemoryFree(Pool,PoolSize);
             return(RETURN_SUCCESS);
         }
-        Error Error = {ERROR_INVALID_PARAMETER,"\0","Invalid resource info!","\0","\0"};
+        Error Error = {ERROR_INVALID_PARAMETER,"\0","Invalid pool!","\0","\0"};
         snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,&ResourceInfo,Engine);
-        snprintf(Error.Description,STRING_BUFFER_SIZE,"Caller passed in an invalid ResourceInfo struct. If this was not you, file a bug report. If it was you, stop.");
+        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Pool,Engine);
+        snprintf(Error.Description,STRING_BUFFER_SIZE,"Caller passed in an invalid pool. If this was not you, file a bug report. If it was you, stop.");
         ThrowError(&Error,Engine);
         return(ERROR_INVALID_PARAMETER);
     }
     return(ERROR_INVALID_ENGINE);
 }
 
-//populate ============================================================================================================================================================================================================
-ResourceInfo* PopulateResourceInfo(uint8 ResourceType, ResourceInfo* ResourceInfo, Engine* Engine)
-{
-    switch(ResourceType)
-    {
-        case RSRC_SND:
-        {
-            ResourceInfo->Pointer = &Engine->Sounds;
-            ResourceInfo->SizeOfResource = sizeof(struct Sound);
-            ResourceInfo->FreeFunction = &SoundFreeFunction;
-            ResourceInfo->AllocatedResourceMemory = &Engine->Resource.AllocatedSoundMemory;
-            ResourceInfo->NumberOfResources= &Engine->Resource.NumberOfSounds;
-            ResourceInfo->IsPointerArray = false;
-            break;
-        }
-        case RSRC_SND_REF:
-        {
-            ResourceInfo->Pointer = &Engine->SoundReferences;
-            ResourceInfo->SizeOfResource = sizeof(struct Sound*);
-            ResourceInfo->FreeFunction = NULL;
-            ResourceInfo->AllocatedResourceMemory = &Engine->Resource.AllocatedSoundReferenceMemory;
-            ResourceInfo->NumberOfResources= &Engine->Resource.NumberOfSoundReferences;
-            ResourceInfo->IsPointerArray = true;
-            break;
-        }
-
-        case RSRC_MUS:
-        {
-            ResourceInfo->Pointer = &Engine->Musics;
-            ResourceInfo->SizeOfResource = sizeof(struct Music);
-            ResourceInfo->FreeFunction = &MusicFreeFunction;
-            ResourceInfo->AllocatedResourceMemory = &Engine->Resource.AllocatedMusicMemory;
-            ResourceInfo->NumberOfResources= &Engine->Resource.NumberOfMusics;
-            ResourceInfo->IsPointerArray = false;
-            break;
-        }
-        case RSRC_MUS_REF:
-        {
-            ResourceInfo->Pointer = &Engine->MusicReferences;
-            ResourceInfo->SizeOfResource = sizeof(struct Music*);
-            ResourceInfo->FreeFunction = NULL;
-            ResourceInfo->AllocatedResourceMemory = &Engine->Resource.AllocatedMusicReferenceMemory;
-            ResourceInfo->NumberOfResources= &Engine->Resource.NumberOfMusicReferences;
-            ResourceInfo->IsPointerArray = true;
-            break;
-        }
-
-        case RSRC_TXTR:
-        {
-            ResourceInfo->Pointer = &Engine->Textures;
-            ResourceInfo->SizeOfResource = sizeof(struct Texture);
-            ResourceInfo->FreeFunction = &TextureFreeFunction;
-            ResourceInfo->AllocatedResourceMemory = &Engine->Resource.AllocatedTextureMemory;
-            ResourceInfo->NumberOfResources= &Engine->Resource.NumberOfTextures;
-            ResourceInfo->IsPointerArray = false;
-            break;
-        }
-        case RSRC_TXTR_REF:
-        {
-            ResourceInfo->Pointer = &Engine->TextureReferences;
-            ResourceInfo->SizeOfResource = sizeof(struct Texture*);
-            ResourceInfo->FreeFunction = NULL;
-            ResourceInfo->AllocatedResourceMemory = &Engine->Resource.AllocatedTextureReferenceMemory;
-            ResourceInfo->NumberOfResources= &Engine->Resource.NumberOfTextureReferences;
-            ResourceInfo->IsPointerArray = true;
-            break;
-        }
-
-        case RSRC_SPR:
-        {
-            ResourceInfo->Pointer = &Engine->Sprites;
-            ResourceInfo->SizeOfResource = sizeof(struct Sprite);
-            ResourceInfo->FreeFunction = &SpriteFreeFunction;
-            ResourceInfo->AllocatedResourceMemory = &Engine->Resource.AllocatedSpriteMemory;
-            ResourceInfo->NumberOfResources= &Engine->Resource.NumberOfSprites;
-            ResourceInfo->IsPointerArray = false;
-            break;
-        }
-        case RSRC_SPR_REF:
-        {
-            ResourceInfo->Pointer = &Engine->SpriteReferences;
-            ResourceInfo->SizeOfResource = sizeof(struct Sprite*);
-            ResourceInfo->FreeFunction = NULL;
-            ResourceInfo->AllocatedResourceMemory = &Engine->Resource.AllocatedSpriteReferenceMemory;
-            ResourceInfo->NumberOfResources= &Engine->Resource.NumberOfSpriteReferences;
-            ResourceInfo->IsPointerArray = true;
-            break;
-        }
-
-        case RSRC_ACT:
-        {
-            ResourceInfo->Pointer = &Engine->Actors;
-            ResourceInfo->SizeOfResource = sizeof(struct Actor);
-            ResourceInfo->FreeFunction = &ActorFreeFunction;
-            ResourceInfo->AllocatedResourceMemory = &Engine->Resource.AllocatedActorMemory;
-            ResourceInfo->NumberOfResources= &Engine->Resource.NumberOfActors;
-            ResourceInfo->IsPointerArray = false;
-            break;
-        }
-        case RSRC_ACT_REF:
-        {
-            ResourceInfo->Pointer = &Engine->ActorReferences;
-            ResourceInfo->SizeOfResource = sizeof(struct Actor*);
-            ResourceInfo->FreeFunction = NULL;
-            ResourceInfo->AllocatedResourceMemory = &Engine->Resource.AllocatedActorReferenceMemory;
-            ResourceInfo->NumberOfResources= &Engine->Resource.NumberOfActorReferences;
-            ResourceInfo->IsPointerArray = true;
-            break;
-        }
-
-        case RSRC_TMR:
-        {
-            ResourceInfo->Pointer = &Engine->Timers;
-            ResourceInfo->SizeOfResource = sizeof(struct Timer);
-            ResourceInfo->FreeFunction = NULL;
-            ResourceInfo->AllocatedResourceMemory = &Engine->Resource.AllocatedTimerMemory;
-            ResourceInfo->NumberOfResources= &Engine->Resource.NumberOfTimers;
-            ResourceInfo->IsPointerArray = false;
-            break;
-        }
-        case RSRC_TMR_REF:
-        {
-            ResourceInfo->Pointer = &Engine->TimerReferences;
-            ResourceInfo->SizeOfResource = sizeof(struct Timer*);
-            ResourceInfo->FreeFunction = NULL;
-            ResourceInfo->AllocatedResourceMemory = &Engine->Resource.AllocatedTimerReferenceMemory;
-            ResourceInfo->NumberOfResources= &Engine->Resource.NumberOfTimerReferences;
-            ResourceInfo->IsPointerArray = true;
-            break;
-        }
-
-        case RSRC_GP:
-        {
-            ResourceInfo->Pointer = &Engine->Input.Gamepads;
-            ResourceInfo->SizeOfResource = sizeof(struct Gamepad);
-            ResourceInfo->FreeFunction = &GamepadFreeFunction;
-            ResourceInfo->AllocatedResourceMemory = &Engine->Resource.AllocatedGamepadMemory;
-            ResourceInfo->NumberOfResources= &Engine->Resource.NumberOfGamepads;
-            ResourceInfo->IsPointerArray = false;
-            break;
-        }
-        case RSRC_GP_REF:
-        {
-            ResourceInfo->Pointer = &Engine->Input.GamepadReferences;
-            ResourceInfo->SizeOfResource = sizeof(struct Gamepad*);
-            ResourceInfo->FreeFunction = NULL;
-            ResourceInfo->AllocatedResourceMemory = &Engine->Resource.AllocatedGamepadReferenceMemory;
-            ResourceInfo->NumberOfResources= &Engine->Resource.NumberOfGamepadReferences;
-            ResourceInfo->IsPointerArray = true;
-            break;
-        }
-    }
-    return(ResourceInfo);
-}
-
 //create ==============================================================================================================================================================================================================
-void* CreateObject(ResourceInfo Objects, ResourceInfo References, Engine* Engine)
+void* CreateObject(Pool* Objects, Pool* References, Engine* Engine)
 {
     if(Engine)
     {
-        if(*Objects.NumberOfResources+1 >= *Objects.AllocatedResourceMemory)
+        if(PoolMustExpand(Objects))
         {
-            ExtendResourcePool(Objects,Engine);
-            ExtendResourcePool(References,Engine);
-            qsort(*(void**)Objects.Pointer,*Objects.NumberOfResources,Objects.SizeOfResource,QSCompactObjectPool);
-            RebuildReferences(*(void**)References.Pointer,*(void**)Objects.Pointer,Objects.SizeOfResource,*Objects.AllocatedResourceMemory);
+            ExtendPool(Objects,Engine);
+            ExtendPool(References,Engine);
+            qsort(Objects->BasePointer,Objects->AllocatedElements,Objects->ElementSize,QSCompactObjectPool);
+            RebuildReferences(Objects,References);
         }
 
-        Object* NewObject = FindOpenResourceSpace(*(void**)Objects.Pointer,(*Objects.AllocatedResourceMemory)*Objects.SizeOfResource,Objects.SizeOfResource);
-        NewObject->ReferenceIndex = FindOpenReferenceSpace(*(void**)References.Pointer,*References.AllocatedResourceMemory);
-        ((void**)(*(void**)References.Pointer))[NewObject->ReferenceIndex] = NewObject;
+        Object* NewObject = FindOpenResourceSpace(Objects);
+        NewObject->ReferenceIndex = FindOpenReferenceSpace(References);
+        ((void**)(References->BasePointer))[NewObject->ReferenceIndex] = NewObject;
         NewObject->IsUsed = true;
         NewObject->ID = GetNewObjectID(Engine);
-        (*(Objects.NumberOfResources))++;
+        Objects->UsedElements++;
         return(NewObject);
     }
     return(NULL);
 }
 
-uint32 CreateSound(char* File, char* Name, Engine* Engine)
+handle CreateSound(char* File, char* OName, Engine* Engine)
 {
-    const char Parameters[] = "(char* File: 0x%p, Engine* Engine: 0x%p)";
+    const char Name[] = "CreateSound";
+    const char Parameters[] = "(char* File: \"%s\", char* OName: \"%s\", Engine* Engine: 0x%p)";
     if(Engine)
     {
         Mix_Chunk* SoundT = Mix_LoadWAV(File);
@@ -497,28 +350,27 @@ uint32 CreateSound(char* File, char* Name, Engine* Engine)
         {
             Error Error = {WARNING_SDL_FAILURE,"\0","Could not create sound.","\0","\0"};
             snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,Engine);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"Mix_LoadWAV failed and returned 0x%p.",SoundT);
             ThrowWarning(&Error,Engine);
             return(SENTINEL_OBJECT);
         }
 
-        ResourceInfo Objects;
-        ResourceInfo References;
-        PopulateResourceInfo(RSRC_SND,&Objects,Engine);
-        PopulateResourceInfo(RSRC_SND_REF,&References,Engine);
-        Sound* S = CreateObject(Objects,References,Engine);
+        Sound* S = CreateObject(&Engine->Audio.Sounds,&Engine->Audio.SoundReferences,Engine);
         S->Sound = SoundT;
-        strncpy(S->Name,Name,OBJECT_NAME_SIZE);
+        strncpy(S->Name,OName,OBJECT_NAME_SIZE);
         S->Name[OBJECT_NAME_SIZE-1] = '\0';
+        strncpy(S->File,File,STRING_BUFFER_SIZE);
+        S->File[STRING_BUFFER_SIZE-1] = '\0';
         return(S->ReferenceIndex);
     }
     return(SENTINEL_OBJECT);
 }
 
-uint32 CreateMusic(char* File, char* Name, Engine* Engine)
+handle CreateMusic(char* File, char* OName, Engine* Engine)
 {
-    const char Parameters[] = "(char* File: 0x%p, Engine* Engine: 0x%p)";
+    const char Name[] = "CreateMusic";
+    const char Parameters[] = "(char* File: \"%s\", char* OName: \"%s\", Engine* Engine: 0x%p)";
     if(Engine)
     {
         Mix_Music* MusicT = Mix_LoadMUS(File);
@@ -526,99 +378,116 @@ uint32 CreateMusic(char* File, char* Name, Engine* Engine)
         {
             Error Error = {WARNING_SDL_FAILURE,"\0","Could not create music.","\0","\0"};
             snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,Engine);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"Mix_LoadMUS failed and returned 0x%p.",MusicT);
             ThrowWarning(&Error,Engine);
             return(SENTINEL_OBJECT);
         }
 
-        ResourceInfo Objects;
-        ResourceInfo References;
-        PopulateResourceInfo(RSRC_MUS,&Objects,Engine);
-        PopulateResourceInfo(RSRC_MUS_REF,&References,Engine);
-        Music* M = CreateObject(Objects,References,Engine);
+        Music* M = CreateObject(&Engine->Audio.Musics,&Engine->Audio.MusicReferences,Engine);
         M->Music = MusicT;
-        strncpy(M->Name,Name,OBJECT_NAME_SIZE);
+        strncpy(M->Name,OName,OBJECT_NAME_SIZE);
         M->Name[OBJECT_NAME_SIZE-1] = '\0';
+        strncpy(M->File,File,STRING_BUFFER_SIZE);
+        M->File[STRING_BUFFER_SIZE-1] = '\0';
         return(M->ReferenceIndex);
     }
     return(SENTINEL_OBJECT);
 }
 
-uint32 CreateTexture(char* File, char* Name, Engine* Engine)
+handle CreateTexture(char* File, char* OName, Window* Window, Engine* Engine)
 {
-    const char Parameters[] = "(char* File: 0x%p, char* Name: 0x%p, Engine* Engine: 0x%p)";
+    const char Name[] = "CreateTexture";
+    const char Parameters[] = "(char* File: 0x%p, char* Name: 0x%p, Window* Window: 0x%p, Engine* Engine: 0x%p)";
     if(Engine)
     {
+        if(!Window)
+        {
+            Error Error = {WARNING_INVALID_PARAMETER,"\0","Window is invalid.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,Window,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"Window is NULL.");
+            ThrowWarning(&Error,Engine);
+            return(SENTINEL_OBJECT);
+        }
+        if(!Window->Renderer)
+        {
+            Error Error = {WARNING_INVALID_PARAMETER,"\0","Window renderer is invalid.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,Window,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"Renderer is NULL.");
+            ThrowWarning(&Error,Engine);
+            return(SENTINEL_OBJECT);
+        }
         SDL_Surface* S = IMG_Load(File);
         if(!S)
         {
             Error Error = {WARNING_SDL_FAILURE,"\0","Could not create surface.","\0","\0"};
             snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,Engine);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,Window,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"IMG_Load failed and returned 0x%p.",S);
             ThrowWarning(&Error,Engine);
             return(SENTINEL_OBJECT);
         }
-        SDL_Texture* TextureT = SDL_CreateTextureFromSurface(Engine->Video.Renderer,S);
+        SDL_Texture* TextureT = SDL_CreateTextureFromSurface(Window->Renderer,S);
         SDL_FreeSurface(S);
         if(!TextureT)
         {
             Error Error = {WARNING_SDL_FAILURE,"\0","Could not create texture.","\0","\0"};
             snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,Engine);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,Window,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_CreateTextureFromSurface failed and returned 0x%p.",TextureT);
             ThrowWarning(&Error,Engine);
             return(SENTINEL_OBJECT);
         }
 
-        ResourceInfo Objects;
-        ResourceInfo References;
-        PopulateResourceInfo(RSRC_TXTR,&Objects,Engine);
-        PopulateResourceInfo(RSRC_TXTR_REF,&References,Engine);
-        Texture* T = CreateObject(Objects,References,Engine);
+        Texture* T = CreateObject(&Window->Textures,&Window->TextureReferences,Engine);
         T->Texture = TextureT;
         strncpy(T->Name,Name,OBJECT_NAME_SIZE);
         T->Name[OBJECT_NAME_SIZE-1] = '\0';
+        strncpy(T->File,File,STRING_BUFFER_SIZE);
+        T->File[STRING_BUFFER_SIZE-1] = '\0';
         return(T->ReferenceIndex);
     }
     return(SENTINEL_OBJECT);
 }
 
-uint32 CreateSprite(char* Name, Vector3 Position, Vector4 Origin, Vector2 Dimensions, uint32 TextureReference, void* CustomData, Actor* Actor, void (*Routine)(struct Sprite*, struct Engine*), Engine* Engine)
+handle CreateSprite(char* OName, Window* Window, Engine* Engine)
 {
+    const char Name[] = "CreateSprite";
+    const char Parameters[] = "(char* Oname: \"%s\", Window* Window: 0x%p, Engine* Engine: 0x%p)";
     if(Engine)
     {
-        ResourceInfo Objects;
-        ResourceInfo References;
-        PopulateResourceInfo(RSRC_SPR,&Objects,Engine);
-        PopulateResourceInfo(RSRC_SPR_REF,&References,Engine);
-        Sprite* S = CreateObject(Objects,References,Engine);
-        S->CustomData = CustomData;
-        S->Routine = Routine;
-        strncpy(S->Name,Name,OBJECT_NAME_SIZE);
-        S->Name[OBJECT_NAME_SIZE-1] = '\0';
-
-        S->RenderParameters.Position.X = Position.X; S->RenderParameters.Position.Y = Position.Y; S->RenderParameters.Position.Z = Position.Z;
-        S->RenderParameters.Origin.X = Origin.X; S->RenderParameters.Origin.Y = Origin.Y; S->RenderParameters.Origin.Z = Origin.Z; S->RenderParameters.Origin.W = Origin.W; 
-        S->RenderParameters.Dimensions.X = Dimensions.X; S->RenderParameters.Dimensions.Y = Dimensions.Y;
-        if(TextureReference != SENTINEL_OBJECT)
+        if(!Window)
         {
-            S->TextureReference = Engine->TextureReferences[TextureReference]->ReferenceIndex;
-            S->TextureID = Engine->TextureReferences[TextureReference]->ID;
-            if(Engine->TextureReferences[S->TextureReference]->ID == S->TextureID)
-            {
-                S->RenderParameters.Texture = Engine->TextureReferences[TextureReference]->Texture;
-            }
+            Error Error = {WARNING_INVALID_PARAMETER,"\0","Window is invalid.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,OName,Window,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"Window is NULL.");
+            ThrowWarning(&Error,Engine);
+            return(SENTINEL_OBJECT);
         }
+        if(!Window->Renderer)
+        {
+            Error Error = {WARNING_INVALID_PARAMETER,"\0","Window renderer is invalid.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,OName,Window,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"Renderer is NULL.");
+            ThrowWarning(&Error,Engine);
+            return(SENTINEL_OBJECT);
+        }
+
+        Sprite* S = CreateObject(&Window->Sprites,&Window->SpriteReferences,Engine);
+        strncpy(S->Name,OName,OBJECT_NAME_SIZE);
+        S->Name[OBJECT_NAME_SIZE-1] = '\0';
+        S->WindowReference = Window->ReferenceIndex;
+        S->WindowID = Window->ID;
         S->RenderParameters.Visible = true;
         S->RenderParameters.Angle = 0;
         S->RenderParameters.Flip = FLIP_NONE;
         S->RenderParameters.Transparency = 100;
         Vector3 Tint = {TINT_NOCHANGE,TINT_NOCHANGE,TINT_NOCHANGE};
         S->RenderParameters.Tint = Tint;
-        S->CustomData = CustomData;
-        S->Routine = Routine;
 
         Engine->SpriteZResortNeeded = true;
         return(S->ReferenceIndex);
@@ -626,37 +495,26 @@ uint32 CreateSprite(char* Name, Vector3 Position, Vector4 Origin, Vector2 Dimens
     return(SENTINEL_OBJECT);
 }
 
-uint32 CreateActor(char* Name, Vector2 Position, Vector2 Dimensions, uint32 Voice, void* CustomData, void (*Routine)(struct Actor*, struct Engine*), Engine* Engine)
+handle CreateActor(char* OName, void (*Routine)(struct Actor*, Engine*), void* CustomData, Engine* Engine)
 {
     if(Engine)
     {
-        ResourceInfo Objects;
-        ResourceInfo References;
-        PopulateResourceInfo(RSRC_ACT,&Objects,Engine);
-        PopulateResourceInfo(RSRC_ACT_REF,&References,Engine);
-        Actor* A = CreateObject(Objects,References,Engine);
-        A->Position.X = Position.X; A->Position.Y = Position.Y;
-        A->Dimensions.X = Dimensions.X; A->Dimensions.Y = Dimensions.Y;
-        A->Voice = Voice;
-        A->CustomData = CustomData;
-        A->Routine = Routine;
-        strncpy(A->Name,Name,OBJECT_NAME_SIZE);
+        Actor* A = CreateObject(&Engine->Actors,&Engine->ActorReferences,Engine);
+        strncpy(A->Name,OName,OBJECT_NAME_SIZE);
         A->Name[OBJECT_NAME_SIZE-1] = '\0';
+        A->Routine = Routine;
+        A->CustomData = CustomData;
 
         return(A->ReferenceIndex);
     }
     return(SENTINEL_OBJECT);
 }
 
-uint32 CreateTimer(char* Name, uint8 TimerType, uint8 UnitType, uint64 StopAt, Engine* Engine)
+handle CreateTimer(char* Name, uint8 TimerType, uint8 UnitType, uint64 StopAt, Engine* Engine)
 {
     if(Engine)
     {
-        ResourceInfo Objects;
-        ResourceInfo References;
-        PopulateResourceInfo(RSRC_TMR,&Objects,Engine);
-        PopulateResourceInfo(RSRC_TMR_REF,&References,Engine);
-        Timer* T = CreateObject(Objects,References,Engine);   
+        Timer* T = CreateObject(&Engine->Clock.Timers,&Engine->Clock.TimerReferences,Engine);   
         strncpy(T->Name,Name,OBJECT_NAME_SIZE);
         T->Name[OBJECT_NAME_SIZE-1] = '\0';
         T->TimerType = TimerType;
@@ -685,15 +543,11 @@ uint32 CreateTimer(char* Name, uint8 TimerType, uint8 UnitType, uint64 StopAt, E
     return(SENTINEL_OBJECT);
 }
 
-uint32 CreateGamepad(SDL_GameController* Controller, Engine* Engine)
+handle CreateGamepad(SDL_GameController* Controller, Engine* Engine)
 {
     if(Engine)
     {
-        ResourceInfo Objects;
-        ResourceInfo References;
-        PopulateResourceInfo(RSRC_GP,&Objects,Engine);
-        PopulateResourceInfo(RSRC_GP_REF,&References,Engine);
-        Gamepad* G = CreateObject(Objects,References,Engine);   
+        Gamepad* G = CreateObject(&Engine->Input.Gamepads,&Engine->Input.GamepadReferences,Engine);   
         G->Gamepad = Controller;
         return(G->ReferenceIndex);
     }
@@ -701,6 +555,21 @@ uint32 CreateGamepad(SDL_GameController* Controller, Engine* Engine)
 }
 
 //free =================================================================================================================================================================================================================
+void WindowFreeFunction(void* Ptr)
+{
+    if(Ptr)
+    {
+        if(((Window*)(Ptr))->Window)
+        {
+            SDL_DestroyWindow(((Window*)(Ptr))->Window);
+        }
+        if(((Window*)(Ptr))->Renderer)
+        {
+            SDL_DestroyRenderer(((Window*)(Ptr))->Renderer);
+        }
+    }
+}
+
 void TextureFreeFunction(void* Ptr)
 {
     if(Ptr)
@@ -746,27 +615,27 @@ void GamepadFreeFunction(void* Ptr)
 }
 
 //destroy ==============================================================================================================================================================================================================
-void DestroyObject(ResourceInfo Objects, ResourceInfo References, Object* Object, Engine* Engine)
+void DestroyObject(Pool* Objects, Pool* References, Object* Object, Engine* Engine)
 {
     const char Name[] = "DestroyObject";
-    const char Parameters[] = "(ResourceInfo Objects: 0x%p, ResourceInfo References: 0x%p, Object* Object: 0x%p, Engine* Engine: 0x%p)";
+    const char Parameters[] = "(Pool* Objects: 0x%p, Pool* References: 0x%p, Object* Object: 0x%p, Engine* Engine: 0x%p)";
     if(Engine)
     {
-        if(Object)
+        if(Object && Object->IsUsed)
         {
-            if(Object->IsUsed)
+            if(PoolCanBeShrunk(Objects))
             {
-                if(PoolCanBeShrunk(*(void**)Objects.Pointer,*Objects.NumberOfResources,*Objects.AllocatedResourceMemory,Engine))
-                {
-                    qsort(*(void**)Objects.Pointer,*Objects.AllocatedResourceMemory,Objects.SizeOfResource,QSCompactObjectPool);
-                    ShrinkResourcePool(Objects,Engine);
-                    RebuildReferences(*(void**)References.Pointer,*(void**)Objects.Pointer,Objects.SizeOfResource,*Objects.AllocatedResourceMemory);
-                }
-
-                Objects.FreeFunction(Object);
-                memset(Object,0,sizeof(struct Object)); //clears the header, not the actual object. objects are beheaded, not cremated.
-                return;
+                qsort(Objects->BasePointer,Objects->AllocatedElements,Objects->ElementSize,QSCompactObjectPool);
+                ShrinkPool(Objects,Engine);
+                RebuildReferences(Objects,References);
             }
+
+            if(Objects->FreeFunction)
+            {
+                Objects->FreeFunction(Object);
+            }
+            memset(Object,0,sizeof(struct Object)); //clears the header, not the actual object. objects are beheaded, not cremated.
+            return;
         }
         Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid object.","\0","\0"};
         snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
@@ -776,19 +645,108 @@ void DestroyObject(ResourceInfo Objects, ResourceInfo References, Object* Object
     }
 }
 
-void DestroySprite(Sprite* DSprite, Engine* Engine)
+void DestroySound(Sound* DSound, Engine* Engine)
+{
+    const char Name[] = "DestroySound";
+    const char Parameters[] = "(Sound* DSound: 0x%p, Engine* Engine: 0x%p)";
+    if(Engine)
+    {
+        if(DSound)
+        {   
+            DestroyObject(&Engine->Audio.Sounds,&Engine->Audio.SoundReferences,(Object*)DSound,Engine);
+            return;
+        }
+        Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid sound.","\0","\0"};
+        snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,DSound,Engine);
+        snprintf(Error.Description,STRING_BUFFER_SIZE,"DSound is NULL.");
+        ThrowWarning(&Error,Engine);
+    }
+}
+
+void DestroyMusic(Music* DMusic, Engine* Engine)
+{
+    const char Name[] = "DestroyMusic";
+    const char Parameters[] = "(Music* DMusic: 0x%p, Engine* Engine: 0x%p)";
+    if(Engine)
+    {
+        if(DMusic)
+        {   
+            DestroyObject(&Engine->Audio.Musics,&Engine->Audio.MusicReferences,(Object*)DMusic,Engine);
+            return;
+        }
+        Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid music.","\0","\0"};
+        snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,DMusic,Engine);
+        snprintf(Error.Description,STRING_BUFFER_SIZE,"DMusic is NULL.");
+        ThrowWarning(&Error,Engine);
+    }
+}
+
+void DestroyTexture(Texture* DTexture, Window* Window, Engine* Engine)
+{
+    const char Name[] = "DestroyTexture";
+    const char Parameters[] = "(Texture* DTexture: 0x%p, Window* Window: 0x%p, Engine* Engine: 0x%p)";
+    if(Engine)
+    {
+        if(DTexture)
+        {
+            if(!Window)
+            {
+                Error Error = {WARNING_INVALID_PARAMETER,"\0","Window is invalid.","\0","\0"};
+                snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+                snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,DTexture,Window,Engine);
+                snprintf(Error.Description,STRING_BUFFER_SIZE,"Window is NULL.");
+                ThrowWarning(&Error,Engine);
+                return;
+            }
+            if(!Window->Renderer)
+            {
+                Error Error = {WARNING_INVALID_PARAMETER,"\0","Window renderer is invalid.","\0","\0"};
+                snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+                snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,DTexture,Window,Engine);
+                snprintf(Error.Description,STRING_BUFFER_SIZE,"Renderer is NULL.");
+                ThrowWarning(&Error,Engine);
+                return;
+            }
+            DestroyObject(&Window->Textures,&Window->TextureReferences,(void*)DTexture,Engine);
+            return;
+        }
+        Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid texture.","\0","\0"};
+        snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,DTexture,Engine);
+        snprintf(Error.Description,STRING_BUFFER_SIZE,"DTexture is NULL.");
+        ThrowWarning(&Error,Engine);
+    }
+}
+
+void DestroySprite(Sprite* DSprite, Window* Window, Engine* Engine)
 {
     const char Name[] = "DestroySprite";
-    const char Parameters[] = "(Sprite* DSprite: 0x%p, Engine* Engine: 0x%p)";
+    const char Parameters[] = "(Sprite* DSprite: 0x%p, Window* Window: 0x%p, Engine* Engine: 0x%p)";
     if(Engine)
     {
         if(DSprite)
         {   
-            ResourceInfo Objects;
-            ResourceInfo References;
-            PopulateResourceInfo(RSRC_SPR,&Objects,Engine);
-            PopulateResourceInfo(RSRC_SPR_REF,&References,Engine);
-            DestroyObject(Objects,References,(void*)DSprite,Engine);
+            if(!Window)
+            {
+                Error Error = {WARNING_INVALID_PARAMETER,"\0","Window is invalid.","\0","\0"};
+                snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+                snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,DSprite,Window,Engine);
+                snprintf(Error.Description,STRING_BUFFER_SIZE,"Window is NULL.");
+                ThrowWarning(&Error,Engine);
+                return;
+            }
+            if(!Window->Renderer)
+            {
+                Error Error = {WARNING_INVALID_PARAMETER,"\0","Window renderer is invalid.","\0","\0"};
+                snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+                snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,DSprite,Window,Engine);
+                snprintf(Error.Description,STRING_BUFFER_SIZE,"Renderer is NULL.");
+                ThrowWarning(&Error,Engine);
+                return;
+            }
+            DestroyObject(&Window->Sprites,&Window->SpriteReferences,(void*)DSprite,Engine);
             return;
         }
         Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid sprite.","\0","\0"};
@@ -801,17 +759,13 @@ void DestroySprite(Sprite* DSprite, Engine* Engine)
 
 void DestroyActor(Actor* DActor, Engine* Engine)
 {
-    const char Name[] = "Destroy Actor";
+    const char Name[] = "DestroyActor";
     const char Parameters[] = "(Actor* DActor: 0x%p, Engine* Engine: 0x%p)";
     if(Engine)
     {
         if(DActor)
         {   
-            ResourceInfo Objects;
-            ResourceInfo References;
-            PopulateResourceInfo(RSRC_ACT,&Objects,Engine);
-            PopulateResourceInfo(RSRC_ACT_REF,&References,Engine);
-            DestroyObject(Objects,References,(void*)DActor,Engine);
+            DestroyObject(&Engine->Actors,&Engine->ActorReferences,(void*)DActor,Engine);
             return;
         }
         Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid actor.","\0","\0"};
@@ -830,11 +784,7 @@ void DestroyTimer(Timer* DTimer, Engine* Engine)
     {
         if(DTimer)
         {   
-            ResourceInfo Objects;
-            ResourceInfo References;
-            PopulateResourceInfo(RSRC_TMR,&Objects,Engine);
-            PopulateResourceInfo(RSRC_TMR_REF,&References,Engine);
-            DestroyObject(Objects,References,(void*)DTimer,Engine);
+            DestroyObject(&Engine->Clock.Timers,&Engine->Clock.TimerReferences,(void*)DTimer,Engine);
             return;
         }
         Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid timer.","\0","\0"};
@@ -853,11 +803,7 @@ void DestroyGamepad(Gamepad* DGamepad, Engine* Engine)
     {
         if(DGamepad)
         {   
-            ResourceInfo Objects;
-            ResourceInfo References;
-            PopulateResourceInfo(RSRC_GP,&Objects,Engine);
-            PopulateResourceInfo(RSRC_GP_REF,&References,Engine);
-            DestroyObject(Objects,References,(void*)DGamepad,Engine);
+            DestroyObject(&Engine->Input.Gamepads,&Engine->Input.GamepadReferences,(void*)DGamepad,Engine);
             return;
         }
         Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid gamepad.","\0","\0"};
@@ -868,81 +814,12 @@ void DestroyGamepad(Gamepad* DGamepad, Engine* Engine)
     }
 }
 
-void DestroyTexture(Texture* DTexture, Engine* Engine)
-{
-    const char Name[] = "DestroyTexture";
-    const char Parameters[] = "(Texture* DTexture: 0x%p, Engine* Engine: 0x%p)";
-    if(Engine)
-    {
-        if(DTexture)
-        {   
-            ResourceInfo Objects;
-            ResourceInfo References;
-            PopulateResourceInfo(RSRC_TXTR,&Objects,Engine);
-            PopulateResourceInfo(RSRC_TXTR_REF,&References,Engine);
-            DestroyObject(Objects,References,(void*)DTexture,Engine);
-            return;
-        }
-        Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid texture.","\0","\0"};
-        snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,DTexture,Engine);
-        snprintf(Error.Description,STRING_BUFFER_SIZE,"DTexture is NULL.");
-        ThrowWarning(&Error,Engine);
-    }
-}
-
-void DestroyMusic(Music* DMusic, Engine* Engine)
-{
-    const char Name[] = "DestroyMusic";
-    const char Parameters[] = "(Music* DMusic: 0x%p, Engine* Engine: 0x%p)";
-    if(Engine)
-    {
-        if(DMusic)
-        {   
-            ResourceInfo Objects;
-            ResourceInfo References;
-            PopulateResourceInfo(RSRC_MUS,&Objects,Engine);
-            PopulateResourceInfo(RSRC_MUS_REF,&References,Engine);
-            DestroyObject(Objects,References,(void*)DMusic,Engine);
-            return;
-        }
-        Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid music.","\0","\0"};
-        snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,DMusic,Engine);
-        snprintf(Error.Description,STRING_BUFFER_SIZE,"DMusic is NULL.");
-        ThrowWarning(&Error,Engine);
-    }
-}
-
-void DestroySound(Sound* DSound, Engine* Engine)
-{
-    const char Name[] = "DestroySound";
-    const char Parameters[] = "(Music* DMusic: 0x%p, Engine* Engine: 0x%p)";
-    if(Engine)
-    {
-        if(DSound)
-        {   
-            ResourceInfo Objects;
-            ResourceInfo References;
-            PopulateResourceInfo(RSRC_SND,&Objects,Engine);
-            PopulateResourceInfo(RSRC_SND_REF,&References,Engine);
-            DestroyObject(Objects,References,(void*)DSound,Engine);
-            return;
-        }
-        Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid sound.","\0","\0"};
-        snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,DSound,Engine);
-        snprintf(Error.Description,STRING_BUFFER_SIZE,"DSound is NULL.");
-        ThrowWarning(&Error,Engine);
-    }
-}
-
 //find =================================================================================================================================================================================================================
-uint32 GetObjectByProperty(void* MemberValue, size_t MemberOffset, size_t MemberSize, ResourceInfo Objects)
+handle GetObjectByProperty(void* MemberValue, size_t MemberOffset, size_t MemberSize, Pool* Objects)
 {
-    size_t SOR = Objects.SizeOfResource;
-    uint32 ARM = *Objects.AllocatedResourceMemory;
-    bytepointer BP = *(bytepointer*)Objects.Pointer;
+    size_t SOR = Objects->ElementSize;
+    uint32 ARM = Objects->AllocatedElements;
+    bytepointer BP = *(bytepointer*)Objects->BasePointer;
     for(uint32 i = 0; i < ARM; i++)
     {
         size_t Offset = i * SOR;
@@ -959,218 +836,242 @@ uint32 GetObjectByProperty(void* MemberValue, size_t MemberOffset, size_t Member
     return(SENTINEL_OBJECT);
 }
 
-uint32 GetSoundByName(char* Name, Engine* Engine)
+handle GetSoundByName(char* Name, Engine* Engine)
 {
     if(Engine)
     {
-        ResourceInfo ResourceInfo;
         char RealName[OBJECT_NAME_SIZE] = "\0";
         memcpy(RealName,Name,strlen(Name));
-        PopulateResourceInfo(RSRC_SND,&ResourceInfo,Engine);
-        return(GetObjectByProperty(RealName,offsetof(struct Sound,Name),OBJECT_NAME_SIZE,ResourceInfo));
+        return(GetObjectByProperty(RealName,offsetof(struct Sound,Name),OBJECT_NAME_SIZE,&Engine->Audio.Sounds));
     }
     return(SENTINEL_OBJECT);
 }
 
-uint32 GetSoundByID(uint64 ID, Engine* Engine)
+handle GetSoundByID(id ID, Engine* Engine)
 {
     if(Engine)
     {
-        ResourceInfo ResourceInfo;
-        PopulateResourceInfo(RSRC_SND,&ResourceInfo,Engine);
-        return(GetObjectByProperty(&ID,offsetof(struct Sound,ID),sizeof(uint64),ResourceInfo));
+        return(GetObjectByProperty(&ID,offsetof(struct Sound,ID),sizeof(id),&Engine->Audio.Sounds));
     }
     return(SENTINEL_OBJECT);
 }
 
-uint32 GetSoundByFile(char* File, Engine* Engine)
+handle GetSoundByFile(char* File, Engine* Engine)
 {
     if(Engine)
     {
-        ResourceInfo ResourceInfo;
         char RealFile[STRING_BUFFER_SIZE] = "\0";
         memcpy(RealFile,File,STRING_BUFFER_SIZE);
-        PopulateResourceInfo(RSRC_SND,&ResourceInfo,Engine);
-        return(GetObjectByProperty(RealFile,offsetof(struct Sound,File),STRING_BUFFER_SIZE,ResourceInfo));
+        return(GetObjectByProperty(RealFile,offsetof(struct Sound,File),STRING_BUFFER_SIZE,&Engine->Audio.Sounds));
     }
     return(SENTINEL_OBJECT);
 }
 
-uint32 GetMusicByName(char* Name, Engine* Engine)
+handle GetMusicByName(char* Name, Engine* Engine)
 {
     if(Engine)
     {
-        ResourceInfo ResourceInfo;
         char RealName[OBJECT_NAME_SIZE] = "\0";
         memcpy(RealName,Name,strlen(Name));
-        PopulateResourceInfo(RSRC_MUS,&ResourceInfo,Engine);
-        return(GetObjectByProperty(RealName,offsetof(struct Music,Name),OBJECT_NAME_SIZE,ResourceInfo));
+        return(GetObjectByProperty(RealName,offsetof(struct Music,Name),OBJECT_NAME_SIZE,&Engine->Audio.Musics));
     }
     return(SENTINEL_OBJECT);
 }
 
-uint32 GetMusicByID(uint64 ID, Engine* Engine)
+handle GetMusicByID(id ID, Engine* Engine)
 {
     if(Engine)
     {
-        ResourceInfo ResourceInfo;
-        PopulateResourceInfo(RSRC_MUS,&ResourceInfo,Engine);
-        return(GetObjectByProperty(&ID,offsetof(struct Music,ID),sizeof(uint64),ResourceInfo));
+        return(GetObjectByProperty(&ID,offsetof(struct Music,ID),sizeof(id),&Engine->Audio.Musics));
     }
     return(SENTINEL_OBJECT);
 }
 
-uint32 GetMusicByFile(char* File, Engine* Engine)
+handle GetMusicByFile(char* File, Engine* Engine)
 {
     if(Engine)
     {
-        ResourceInfo ResourceInfo;
         char RealFile[STRING_BUFFER_SIZE] = "\0";
-        memcpy(RealFile,File,strlen(File));
-        PopulateResourceInfo(RSRC_MUS,&ResourceInfo,Engine);
-        return(GetObjectByProperty(RealFile,offsetof(struct Music,File),STRING_BUFFER_SIZE,ResourceInfo));
+        memcpy(RealFile,File,STRING_BUFFER_SIZE);
+        return(GetObjectByProperty(RealFile,offsetof(struct Sound,File),STRING_BUFFER_SIZE,&Engine->Audio.Musics));
     }
     return(SENTINEL_OBJECT);
 }
 
-uint32 GetTextureByName(char* Name, Engine* Engine)
+handle GetTextureByName(char* OName, Window* Window, Engine* Engine)
+{
+    const char Name[] = "GetTextureByName";
+    const char Parameters[] = "char* OName: \"%s\", Window* Window: 0x%p, Engine* Engine: 0x%p";
+    if(Engine)
+    {
+        if(Window && Window->IsUsed)
+        {
+            char RealName[OBJECT_NAME_SIZE] = "\0";
+            memcpy(RealName,OName,strlen(OName));
+            return(GetObjectByProperty(RealName,offsetof(struct Texture,Name),OBJECT_NAME_SIZE,&Window->Textures));
+        }
+        Error Error = {WARNING_INVALID_PARAMETER,"\0","Window pools are invalid.","\0","\0"};
+        snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,OName,Window,Engine);
+        snprintf(Error.Description,STRING_BUFFER_SIZE,"Textures, TextureReferences, Sprites, or SpriteReferences are NULL.");
+        ThrowWarning(&Error,Engine);
+    }
+    return(SENTINEL_OBJECT);
+}
+
+handle GetTextureByID(id ID, Window* Window, Engine* Engine)
+{
+    const char Name[] = "GetTextureByID";
+    const char Parameters[] = "id ID: %llu, Window* Window: 0x%p, Engine* Engine: 0x%p";
+    if(Engine)
+    {
+        if(Window && Window->IsUsed)
+        {
+            return(GetObjectByProperty(&ID,offsetof(struct Texture,ID),sizeof(id),&Window->Textures));
+        }
+        Error Error = {WARNING_INVALID_PARAMETER,"\0","Window pools are invalid.","\0","\0"};
+        snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,ID,Window,Engine);
+        snprintf(Error.Description,STRING_BUFFER_SIZE,"Textures, TextureReferences, Sprites, or SpriteReferences are NULL.");
+        ThrowWarning(&Error,Engine);
+    }
+    return(SENTINEL_OBJECT);
+}
+
+handle GetTextureByFile(char* File, Window* Window, Engine* Engine)
+{
+    const char Name[] = "GetTextureByFile";
+    const char Parameters[] = "char* File: \"%s\", Winodw* Window: 0x%p, Engine* Engine: 0x%p";
+    if(Engine)
+    {
+        if(Window && Window->IsUsed)
+        {
+            char RealFile[STRING_BUFFER_SIZE] = "\0";
+            memcpy(RealFile,File,strlen(File));
+            return(GetObjectByProperty(RealFile,offsetof(struct Texture,File),STRING_BUFFER_SIZE,&Window->Textures));
+        }
+        Error Error = {WARNING_INVALID_PARAMETER,"\0","Window pools are invalid.","\0","\0"};
+        snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,Window,Engine);
+        snprintf(Error.Description,STRING_BUFFER_SIZE,"Textures, TextureReferences, Sprites, or SpriteReferences are NULL.");
+        ThrowWarning(&Error,Engine);
+    }
+    return(SENTINEL_OBJECT);
+}
+
+handle GetSpriteByName(char* OName, Window* Window, Engine* Engine)
+{
+    const char Name[] = "GetSpriteByName";
+    const char Parameters[] = "char* OName: \"%s\", Window* Window: 0x%p Engine* Engine: 0x%p";
+    if(Engine)
+    {
+        if(Window && Window->IsUsed)
+        {
+            char RealName[OBJECT_NAME_SIZE] = "\0";
+            memcpy(RealName,OName,strlen(OName));
+            return(GetObjectByProperty(RealName,offsetof(struct Sprite,Name),OBJECT_NAME_SIZE,&Window->Sprites));
+        }
+        Error Error = {WARNING_INVALID_PARAMETER,"\0","Window pools are invalid.","\0","\0"};
+        snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,OName,Window,Engine);
+        snprintf(Error.Description,STRING_BUFFER_SIZE,"Textures, TextureReferences, Sprites, or SpriteReferences are NULL.");
+        ThrowWarning(&Error,Engine);
+    }
+    return(SENTINEL_OBJECT);
+}
+
+handle GetSpriteByID(id ID, Window* Window, Engine* Engine)
+{
+    const char Name[] = "GetSpriteByID";
+    const char Parameters[] = "id ID: %llu, Window* Window: 0x%p, Engine* Engine: 0x%p";
+    if(Engine)
+    {
+        if(Window && Window->IsUsed)
+        {
+            return(GetObjectByProperty(&ID,offsetof(struct Sprite,ID),sizeof(id),&Window->Sprites));
+        }
+        Error Error = {WARNING_INVALID_PARAMETER,"\0","Window pools are invalid.","\0","\0"};
+        snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,ID,Window,Engine);
+        snprintf(Error.Description,STRING_BUFFER_SIZE,"Textures, TextureReferences, Sprites, or SpriteReferences are NULL.");
+        ThrowWarning(&Error,Engine);
+    }
+    return(SENTINEL_OBJECT);
+}
+
+handle GetSpriteByProperty(void* MemberValue, size_t MemberOffset, size_t MemberSize, Window* Window, Engine* Engine)
+{
+    const char Name[] = "GetSpriteByProperty";
+    const char Parameters[] = "void* MemberValue: 0x%p, size_t MemberOffset: %llu, size_t MemberSize: %llu, Window* Window: 0x%p, Engine* Engine: 0x%p";
+    if(Engine)
+    {
+        if(Window && Window->IsUsed)
+        {
+            return(GetObjectByProperty(MemberValue,MemberOffset,MemberSize,&Window->Sprites));
+        }
+        Error Error = {WARNING_INVALID_PARAMETER,"\0","Window pools are invalid.","\0","\0"};
+        snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,MemberValue,MemberOffset,MemberSize,Window,Engine);
+        snprintf(Error.Description,STRING_BUFFER_SIZE,"Textures, TextureReferences, Sprites, or SpriteReferences are NULL.");
+        ThrowWarning(&Error,Engine);
+    }
+    return(SENTINEL_OBJECT);
+}
+
+handle GetActorByName(char* Name, Engine* Engine)
 {
     if(Engine)
     {
-        ResourceInfo ResourceInfo;
         char RealName[OBJECT_NAME_SIZE] = "\0";
         memcpy(RealName,Name,strlen(Name));
-        PopulateResourceInfo(RSRC_TXTR,&ResourceInfo,Engine);
-        return(GetObjectByProperty(RealName,offsetof(struct Texture,Name),OBJECT_NAME_SIZE,ResourceInfo));
+        return(GetObjectByProperty(RealName,offsetof(struct Actor,Name),OBJECT_NAME_SIZE,&Engine->Actors));
     }
     return(SENTINEL_OBJECT);
 }
 
-uint32 GetTextureByID(uint64 ID, Engine* Engine)
+handle GetActorByID(id ID, Engine* Engine)
 {
     if(Engine)
     {
-        ResourceInfo ResourceInfo;
-        PopulateResourceInfo(RSRC_TXTR,&ResourceInfo,Engine);
-        return(GetObjectByProperty(&ID,offsetof(struct Texture,ID),sizeof(uint64),ResourceInfo));
+        return(GetObjectByProperty(&ID,offsetof(struct Actor,ID),sizeof(id),&Engine->Actors));
     }
     return(SENTINEL_OBJECT);
 }
 
-uint32 GetTextureByFile(char* File, Engine* Engine)
+handle GetActorByProperty(void* MemberValue, size_t MemberOffset, size_t MemberSize, Engine* Engine)
 {
     if(Engine)
     {
-        ResourceInfo ResourceInfo;
-        char RealFile[STRING_BUFFER_SIZE] = "\0";
-        memcpy(RealFile,File,strlen(File));
-        PopulateResourceInfo(RSRC_TXTR,&ResourceInfo,Engine);
-        return(GetObjectByProperty(RealFile,offsetof(struct Texture,File),STRING_BUFFER_SIZE,ResourceInfo));
+        return(GetObjectByProperty(MemberValue,MemberOffset,MemberSize,&Engine->Actors));
     }
     return(SENTINEL_OBJECT);
 }
 
-uint32 GetSpriteByName(char* Name, Engine* Engine)
+handle GetTimerByName(char* Name, Engine* Engine)
 {
     if(Engine)
     {
-        ResourceInfo ResourceInfo;
         char RealName[OBJECT_NAME_SIZE] = "\0";
         memcpy(RealName,Name,strlen(Name));
-        PopulateResourceInfo(RSRC_SPR,&ResourceInfo,Engine);
-        return(GetObjectByProperty(RealName,offsetof(struct Sprite,Name),OBJECT_NAME_SIZE,ResourceInfo));
+        return(GetObjectByProperty(RealName,offsetof(struct Timer,Name),OBJECT_NAME_SIZE,&Engine->Clock.Timers));
     }
     return(SENTINEL_OBJECT);
 }
 
-uint32 GetSpriteByID(uint64 ID, Engine* Engine)
+handle GetTimerByID(id ID, Engine* Engine)
 {
     if(Engine)
     {
-        ResourceInfo ResourceInfo;
-        PopulateResourceInfo(RSRC_SPR,&ResourceInfo,Engine);
-        return(GetObjectByProperty(&ID,offsetof(struct Sprite,ID),sizeof(uint64),ResourceInfo));
+        return(GetObjectByProperty(&ID,offsetof(struct Timer,ID),sizeof(id),&Engine->Clock.Timers));
     }
     return(SENTINEL_OBJECT);
 }
 
-uint32 GetSpriteByProperty(void* MemberValue, size_t MemberOffset, size_t MemberSize, Engine* Engine)
+handle GetTimerByProperty(void* MemberValue, size_t MemberOffset, size_t MemberSize, Engine* Engine)
 {
     if(Engine)
     {
-        ResourceInfo ResourceInfo;
-        PopulateResourceInfo(RSRC_SPR,&ResourceInfo,Engine);
-        return(GetObjectByProperty(MemberValue,MemberOffset,MemberSize,ResourceInfo));
-    }
-    return(SENTINEL_OBJECT);
-}
-
-uint32 GetActorByName(char* Name, Engine* Engine)
-{
-    if(Engine)
-    {
-        ResourceInfo ResourceInfo;
-        char RealName[OBJECT_NAME_SIZE] = "\0";
-        memcpy(RealName,Name,strlen(Name));
-        PopulateResourceInfo(RSRC_ACT,&ResourceInfo,Engine);
-        return(GetObjectByProperty(RealName,offsetof(struct Actor,Name),OBJECT_NAME_SIZE,ResourceInfo));
-    }
-    return(SENTINEL_OBJECT);
-}
-
-uint32 GetActorByID(Uint64 ID, Engine* Engine)
-{
-    if(Engine)
-    {
-        ResourceInfo ResourceInfo;
-        PopulateResourceInfo(RSRC_ACT,&ResourceInfo,Engine);
-        return(GetObjectByProperty(&ID,offsetof(struct Actor,ID),sizeof(uint64),ResourceInfo));
-    }
-    return(SENTINEL_OBJECT);
-}
-
-uint32 GetActorByProperty(void* MemberValue, size_t MemberOffset, size_t MemberSize, Engine* Engine)
-{
-    if(Engine)
-    {
-        ResourceInfo ResourceInfo;
-        PopulateResourceInfo(RSRC_ACT,&ResourceInfo,Engine);
-        return(GetObjectByProperty(MemberValue,MemberOffset,MemberSize,ResourceInfo));
-    }
-    return(SENTINEL_OBJECT);
-}
-
-uint32 GetTimerByName(char* Name, Engine* Engine)
-{
-    if(Engine)
-    {
-        ResourceInfo ResourceInfo;
-        char RealName[OBJECT_NAME_SIZE] = "\0";
-        memcpy(RealName,Name,strlen(Name));
-        PopulateResourceInfo(RSRC_TMR,&ResourceInfo,Engine);
-        return(GetObjectByProperty(RealName,offsetof(struct Timer,Name),OBJECT_NAME_SIZE,ResourceInfo));
-    }
-    return(SENTINEL_OBJECT);
-}
-
-uint32 GetTimerByID(uint64 ID, Engine* Engine)
-{
-    if(Engine)
-    {
-        ResourceInfo ResourceInfo;
-        PopulateResourceInfo(RSRC_TMR,&ResourceInfo,Engine);
-        return(GetObjectByProperty(&ID,offsetof(struct Timer,ID),sizeof(uint64),ResourceInfo));
-    }
-    return(SENTINEL_OBJECT);
-}
-
-uint32 GetTimerByProperty(void* MemberValue, size_t MemberOffset, size_t MemberSize, Engine* Engine)
-{
-    if(Engine)
-    {
-        ResourceInfo ResourceInfo;
-        PopulateResourceInfo(RSRC_TMR,&ResourceInfo,Engine);
-        return(GetObjectByProperty(MemberValue,MemberOffset,MemberSize,ResourceInfo));
+        return(GetObjectByProperty(MemberValue,MemberOffset,MemberSize,&Engine->Clock.Timers));
     }
     return(SENTINEL_OBJECT);
 }

@@ -18,8 +18,8 @@ typedef struct Input {
 	bool MouseUp[NUM_MOUSE_KEYS];
 	int8 VerticalMouseScroll;
 	int8 HorizontalMouseScroll;
-	Gamepad* Gamepads;
-	Gamepad** GamepadReferences;
+	Pool Gamepads;
+	Pool GamepadReferences;
 } Input;
 
 int8 GetKeyboardInput(Engine* Engine);

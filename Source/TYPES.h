@@ -15,6 +15,9 @@ typedef uint32_t uint32;
 typedef int32_t int32;
 typedef uint64_t uint64;
 typedef int64_t int64;
+typedef size_t sysuint;
+typedef sysuint handle;
+typedef sysuint id;
 #define UNSIGNED_TYPE_MAX_VAL (0-1)
 
 typedef struct Vector2 {
@@ -36,21 +39,21 @@ typedef struct Vector4 {
 } Vector4;
 
 typedef struct FVector2 {
-	double X;
-	double Y;
+	float X;
+	float Y;
 } FVector2;
 
 typedef struct FVector3 {
-	double X;
-	double Y;
-	double Z;
+	float X;
+	float Y;
+	float Z;
 } FVector3;
 
 typedef struct FVector4 {
-	double X;
-	double Y;
-	double Z;
-	double W;
+	float X;
+	float Y;
+	float Z;
+	float W;
 } FVector4;
 
 #endif

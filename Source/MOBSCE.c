@@ -39,7 +39,7 @@ void ThrowWarning(Error* Warning, Engine* Engine)
     }
 }
 
-Uint64 GetNewObjectID(Engine* Engine)
+id GetNewObjectID(Engine* Engine)
 {
     return(++Engine->IDCounter); //never return id 0.
 }
@@ -73,10 +73,10 @@ int8 InitSDL(Engine* Engine)
         return(ERROR_SDL_FAILURE);
     }
 
-    if(Engine->Config.Render)
+    if(Engine->Video.Render)
     {
-        Result = IMG_Init(Engine->Video.Formats);
-        if(Result != Engine->Video.Formats)
+        Result = IMG_Init(Engine->Video.ImageFormats);
+        if(Result != Engine->Video.ImageFormats)
         {
             Error Error = {WARNING_SDL_FAILURE,"\0","Failed to start SDL IMG.","\0", "\0"};
             snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
@@ -87,7 +87,7 @@ int8 InitSDL(Engine* Engine)
         }
     }
 
-    if(Engine->Config.Audiate)
+    if(Engine->Audio.Audiate)
     {
         Result = Mix_Init(Engine->Audio.Codecs);
         if(Result != Engine->Audio.Codecs || Result == 0)
@@ -176,16 +176,16 @@ char* GetAssetPath(char* Asset, char* Output, Engine* Engine)
     return(NULL);
 }
 
-Engine* InitEngine(char* ConfigFile, char* WindowTitle, char* WindowIconPath, int8 ERROR_LEVEL, int8 WARNING_LEVEL, uint32 AllocationThreshold, bool Render, bool Audiate, Config* Config)
+Engine* InitEngine(int8 ERROR_LEVEL, int8 WARNING_LEVEL, bool Render, bool Audiate)
 {
     const char Name[] = "InitEngine";
-    const char Parameters[] = "(char* ConfigFile: %s, char* WindowTitle: %s, char* WindowIconpath: %s, int ERROR_LEVEL: %d, int WARNING_LEVEL: %d, bool Render: %d, bool Audiate: %d, Config* Config: 0x%p)";
+    const char Parameters[] = "(int ERROR_LEVEL: %d, int WARNING_LEVEL: %d, bool Render: %d, bool Audiate: %d)";
     Engine* NewEngine = (Engine*)OSMemoryAllocate(sizeof(Engine));
     if(!NewEngine)
     {
         Error Error = {ERROR_MEMORY,"\0","Failed to allocate memory!","\0", "\0"};
         snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,ConfigFile,WindowTitle,WindowIconPath,ERROR_LEVEL,WARNING_LEVEL,Render,Audiate,Config);
+        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,ERROR_LEVEL,WARNING_LEVEL,Render,Audiate);
         snprintf(Error.Description,STRING_BUFFER_SIZE,"OSMemoryAllocate failed and returned: 0x%p",NewEngine);
         ThrowError(&Error,NewEngine);
         return(NULL);
@@ -193,82 +193,68 @@ Engine* InitEngine(char* ConfigFile, char* WindowTitle, char* WindowIconPath, in
 
     NewEngine->ERROR_LEVEL = ERROR_LEVEL;
     NewEngine->WARNING_LEVEL = WARNING_LEVEL;
-    NewEngine->Config.Render = Render;
-    NewEngine->Config.Audiate = Audiate;
-    NewEngine->Resource.AllocationThreshold = AllocationThreshold;
-
-    ResourceInfo NewResourceInfo;
+    NewEngine->Video.Render = Render;
+    NewEngine->Audio.Audiate = Audiate;
 
     GetBasePath(NewEngine);
-
-    char ConfigF[STRING_BUFFER_SIZE];
-    strncpy(NewEngine->ConfigPath,GetAssetPath(ConfigFile,ConfigF,NewEngine),STRING_BUFFER_SIZE);
-    char Icon[STRING_BUFFER_SIZE];
-    strncpy(NewEngine->Video.WindowIconPath,GetAssetPath(WindowIconPath,Icon,NewEngine),STRING_BUFFER_SIZE);
-    strncpy(NewEngine->Video.WindowTitle,WindowTitle,STRING_BUFFER_SIZE);
-
-    if(!Config)
-    {
-        UpdateConfig(ConfigF,&NewEngine->Config,NewEngine);
-    }
-    else
-    {
-        memcpy(&NewEngine->Config,Config,sizeof(struct Config));
-    }
-    LoadEngineConfig(NewEngine);
     InitSDL(NewEngine);
 
-    ResourceInfo S;
-    PopulateResourceInfo(RSRC_SND,&S,NewEngine);
-    ResourceInfo SR;
-    PopulateResourceInfo(RSRC_SND_REF,&SR,NewEngine);
-    ResourceInfo M;
-    PopulateResourceInfo(RSRC_MUS,&M,NewEngine);
-    ResourceInfo MR;
-    PopulateResourceInfo(RSRC_MUS_REF,&MR,NewEngine);
-    ResourceInfo T;
-    PopulateResourceInfo(RSRC_TXTR,&T,NewEngine);
-    ResourceInfo TR;
-    PopulateResourceInfo(RSRC_TXTR_REF,&TR,NewEngine);
-    ResourceInfo SPR;
-    PopulateResourceInfo(RSRC_SPR,&SPR,NewEngine);
-    ResourceInfo SPRR;
-    PopulateResourceInfo(RSRC_SPR_REF,&SPRR,NewEngine);
-    ResourceInfo A;
-    PopulateResourceInfo(RSRC_ACT,&A,NewEngine);
-    ResourceInfo AR;
-    PopulateResourceInfo(RSRC_ACT_REF,&AR,NewEngine);
-    ResourceInfo G;
-    PopulateResourceInfo(RSRC_GP,&G,NewEngine);
-    ResourceInfo GR;
-    PopulateResourceInfo(RSRC_GP_REF,&GR,NewEngine);
-    ResourceInfo TM;
-    PopulateResourceInfo(RSRC_TMR,&TM,NewEngine);
-    ResourceInfo TMR;
-    PopulateResourceInfo(RSRC_TMR_REF,&TMR,NewEngine);
-
-    if(NewEngine->Config.Audiate)
+    if(NewEngine->Audio.Audiate)
     {
         InitAudio(NewEngine);
-        InitResourcePool(S,NewEngine);
-        InitResourcePool(SR,NewEngine);
-        InitResourcePool(M,NewEngine);
-        InitResourcePool(MR,NewEngine);
+        NewEngine->Audio.Sounds.AllocationThreshold = 10;
+        NewEngine->Audio.Sounds.ElementSize = sizeof(struct Sound);
+        NewEngine->Audio.Sounds.FreeFunction = &SoundFreeFunction;
+        NewEngine->Audio.SoundReferences.AllocationThreshold = 100;
+        NewEngine->Audio.SoundReferences.ElementSize = sizeof(struct Sound*);
+        NewEngine->Audio.SoundReferences.PointerElements = true;
+        NewEngine->Audio.Musics.AllocationThreshold = 10;
+        NewEngine->Audio.Musics.ElementSize = sizeof(struct Music);
+        NewEngine->Audio.Musics.FreeFunction = &MusicFreeFunction;
+        NewEngine->Audio.MusicReferences.AllocationThreshold = 100;
+        NewEngine->Audio.MusicReferences.ElementSize = sizeof(struct Music*);
+        NewEngine->Audio.MusicReferences.PointerElements = true;
+        InitPool(&NewEngine->Audio.Sounds,NewEngine);
+        InitPool(&NewEngine->Audio.SoundReferences,NewEngine);
+        InitPool(&NewEngine->Audio.Musics,NewEngine);
+        InitPool(&NewEngine->Audio.MusicReferences,NewEngine);
     }
-    if(NewEngine->Config.Render)
+    if(NewEngine->Video.Render)
     {
-        InitVideo(NewEngine);
-        InitResourcePool(T,NewEngine);
-        InitResourcePool(TR,NewEngine);
+        NewEngine->Video.Windows.AllocationThreshold = 10;
+        NewEngine->Video.Windows.ElementSize = sizeof(struct Window);
+        NewEngine->Video.Windows.FreeFunction = &WindowFreeFunction;
+        NewEngine->Video.WindowReferences.AllocationThreshold = 100;
+        NewEngine->Video.WindowReferences.ElementSize = sizeof(struct Window*);
+        NewEngine->Video.WindowReferences.PointerElements = true;
+        InitPool(&NewEngine->Video.Windows,NewEngine);
+        InitPool(&NewEngine->Video.WindowReferences,NewEngine);
     }
-    InitResourcePool(SPR,NewEngine);
-    InitResourcePool(SPRR,NewEngine);
-    InitResourcePool(A,NewEngine);
-    InitResourcePool(AR,NewEngine);
-    InitResourcePool(TM,NewEngine);
-    InitResourcePool(TMR,NewEngine);
-    InitResourcePool(G,NewEngine);
-    InitResourcePool(GR,NewEngine);
+
+    NewEngine->Actors.AllocationThreshold = 1000;
+    NewEngine->Actors.ElementSize = sizeof(struct Actor);
+    NewEngine->Actors.FreeFunction = &ActorFreeFunction;
+    NewEngine->ActorReferences.AllocationThreshold = 10000;
+    NewEngine->ActorReferences.ElementSize = sizeof(struct Actor*);
+    NewEngine->ActorReferences.PointerElements = true;
+    NewEngine->Clock.Timers.AllocationThreshold = 1000;
+    NewEngine->Clock.Timers.ElementSize = sizeof(struct Timer);
+    NewEngine->Clock.Timers.FreeFunction = NULL;
+    NewEngine->Clock.TimerReferences.AllocationThreshold = 10000;
+    NewEngine->Clock.TimerReferences.ElementSize = sizeof(struct Timer*);
+    NewEngine->Clock.TimerReferences.PointerElements = true;
+    NewEngine->Input.Gamepads.AllocationThreshold = 10;
+    NewEngine->Input.Gamepads.ElementSize = sizeof(struct Gamepad);
+    NewEngine->Input.Gamepads.FreeFunction = &GamepadFreeFunction;
+    NewEngine->Input.GamepadReferences.AllocationThreshold = 100;
+    NewEngine->Input.GamepadReferences.ElementSize = sizeof(struct Gamepad*);
+    NewEngine->Input.GamepadReferences.PointerElements = true;
+    InitPool(&NewEngine->Actors,NewEngine);
+    InitPool(&NewEngine->ActorReferences,NewEngine);
+    InitPool(&NewEngine->Clock.Timers,NewEngine);
+    InitPool(&NewEngine->Clock.TimerReferences,NewEngine);
+    InitPool(&NewEngine->Input.Gamepads,NewEngine);
+    InitPool(&NewEngine->Input.GamepadReferences,NewEngine);
 
     KeepTime(NewEngine);
     SeedRNG(NewEngine);
@@ -276,23 +262,11 @@ Engine* InitEngine(char* ConfigFile, char* WindowTitle, char* WindowIconPath, in
     return(NewEngine);
 }
 
-void TickObjects(Engine* Engine)
+void TickActors(Engine* Engine)
 {
-    for(int i = 0; i < Engine->Resource.AllocatedSpriteMemory; i++)
+    for(sysuint i = 0; i < Engine->Actors.AllocatedElements; i++)
     {
-        Sprite* S = Engine->Sprites;
-    
-        if(S[i].IsUsed)
-        {
-            if(S[i].Routine != NULL)
-            {
-                S[i].Routine(&S[i],Engine);
-            }
-        }
-    }
-    for(int i = 0; i < Engine->Resource.AllocatedActorMemory; i++)
-    {
-        Actor* A = Engine->Actors;
+        Actor* A = Engine->Actors.BasePointer;
         if(A[i].IsUsed)
         {
             if(((Actor)A[i]).Routine)
@@ -309,11 +283,11 @@ int8 RunEngine(Engine* Engine)
     {
         GetSDLEvents(Engine);
         GetInput(Engine);
-        TickObjects(Engine);
+        TickActors(Engine);
         KeepTime(Engine);
+        SeedRNG(Engine);
         TickTimers(Engine);
         MixMusicVolume(Engine);
-        Render(Engine);
         return(RETURN_SUCCESS);
     }
     return(ERROR_INVALID_ENGINE);
@@ -323,58 +297,35 @@ int8 CleanupEngine(Engine* Engine)
 {
     if(Engine)
     {
-        ResourceInfo S;
-        PopulateResourceInfo(RSRC_SND,&S,Engine);
-        ResourceInfo SR;
-        PopulateResourceInfo(RSRC_SND_REF,&SR,Engine);
-        ResourceInfo M;
-        PopulateResourceInfo(RSRC_MUS,&M,Engine);
-        ResourceInfo MR;
-        PopulateResourceInfo(RSRC_MUS_REF,&MR,Engine);
-        ResourceInfo T;
-        PopulateResourceInfo(RSRC_TXTR,&T,Engine);
-        ResourceInfo TR;
-        PopulateResourceInfo(RSRC_TXTR_REF,&TR,Engine);
-        ResourceInfo SPR;
-        PopulateResourceInfo(RSRC_SPR,&SPR,Engine);
-        ResourceInfo SPRR;
-        PopulateResourceInfo(RSRC_SPR_REF,&SPRR,Engine);
-        ResourceInfo A;
-        PopulateResourceInfo(RSRC_ACT,&A,Engine);
-        ResourceInfo AR;
-        PopulateResourceInfo(RSRC_ACT_REF,&AR,Engine);
-        ResourceInfo G;
-        PopulateResourceInfo(RSRC_GP,&G,Engine);
-        ResourceInfo GR;
-        PopulateResourceInfo(RSRC_GP_REF,&GR,Engine);
-        ResourceInfo TM;
-        PopulateResourceInfo(RSRC_TMR,&TM,Engine);
-        ResourceInfo TMR;
-        PopulateResourceInfo(RSRC_TMR_REF,&TMR,Engine);
-
-        if(Engine->Config.Audiate)
+        if(Engine->Audio.Audiate)
         {
-            CleanupResourcePool(S,Engine);
-            CleanupResourcePool(SR,Engine);
-            CleanupResourcePool(M,Engine);
-            CleanupResourcePool(MR,Engine);
+            CleanupPool(&Engine->Audio.Sounds,Engine);
+            CleanupPool(&Engine->Audio.SoundReferences,Engine);
+            CleanupPool(&Engine->Audio.Musics,Engine);
+            CleanupPool(&Engine->Audio.MusicReferences,Engine);
         }
-        if(Engine->Config.Render)
+        if(Engine->Video.Render)
         {
-            CleanupResourcePool(T,Engine);
-            CleanupResourcePool(TR,Engine);
+            for(sysuint i = 0; i < Engine->Video.Windows.AllocatedElements; i++)
+            {
+                Window* W = &((Window*)(Engine->Video.Windows.BasePointer))[i];
+                if(W->IsUsed)
+                {
+                    DestroyMWindow(W,Engine);
+                }
+            }
         }
-        CleanupResourcePool(A,Engine);
-        CleanupResourcePool(AR,Engine);
-        CleanupResourcePool(SPR,Engine);
-        CleanupResourcePool(SPRR,Engine);
-        CleanupResourcePool(TM,Engine);
-        CleanupResourcePool(TMR,Engine);
-        CleanupResourcePool(G,Engine);
-        CleanupResourcePool(GR,Engine);
+        CleanupPool(&Engine->Video.Windows,Engine);
+        CleanupPool(&Engine->Video.WindowReferences,Engine);
+        CleanupPool(&Engine->Actors,Engine);
+        CleanupPool(&Engine->ActorReferences,Engine);
+        CleanupPool(&Engine->Clock.Timers,Engine);
+        CleanupPool(&Engine->Clock.TimerReferences,Engine);
+        CleanupPool(&Engine->Input.Gamepads,Engine);
+        CleanupPool(&Engine->Input.GamepadReferences,Engine);
         
-        CleanupVideo(Engine);
         memset(Engine,0,sizeof(struct Engine));
+        OSMemoryFree(Engine,sizeof(struct Engine));
         return(RETURN_SUCCESS);
     }
     return(ERROR_INVALID_ENGINE);

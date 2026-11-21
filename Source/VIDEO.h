@@ -15,21 +15,15 @@ enum SpriteFlip {
 };
 
 typedef struct Video {
-	SDL_Window* Window;
-	SDL_Renderer* Renderer;
-	Vector2 LogicalDimensions;
-	Vector4 WindowBounds;
-	uint16 WindowFlags;
-	uint16 RendererFlags;
-	uint32 Formats;
-	float WindowScale;
-	char WindowTitle[STRING_BUFFER_SIZE];
-	char WindowIconPath[STRING_BUFFER_SIZE];
+	Pool Windows;
+	Pool WindowReferences;
+	uint32 ImageFormats;
+	bool Render;
 } Video;
 
-int8 InitVideo(Engine* Engine);
-int8 CleanupVideo(Engine* Engine);
+handle CreateMWindow(char* WindowTitle, char* WindowIconPath, Vector2 Dimensions, Vector2 Position, uint16 WindowFlags, uint16 RendererFlags, Engine* Engine);
+void DestroyMWindow(Window* Window, Engine* Engine);
 int8 DrawSprite(Sprite* Sprite, Engine* Engine);
-int8 Render(Engine* Engine);
+int8 RenderWindow(Window* Window, Engine* Engine);
 
 #endif

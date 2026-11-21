@@ -1,6 +1,6 @@
 Compiler = gcc
-IncludeFlags = -I Source -I Libraries/SDL2/include -I Libraries/INIH
-LinkerFlags = -L Libraries/SDL2/lib/x64 -L Libraries/INIH -lSDL2main -lSDL2 -lSDL2_mixer -lSDL2_image -lINIH
+IncludeFlags = -I Source -I Libraries/SDL2/include
+LinkerFlags = -L Libraries/SDL2/lib/x64 -lSDL2main -lSDL2 -lSDL2_mixer -lSDL2_image
 DebugFlags = -g3 -O0
 ReleaseFlags = -g0 -O2 -s -flto -std=c11 -mwindows
 TestFlags = -g0 -O0 -std=c11

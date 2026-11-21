@@ -20,11 +20,34 @@ typedef struct SpriteRenderParameters {
 	bool Visible;
 } SpriteRenderParameters;
 
+typedef struct Window {
+	bool IsUsed;
+	id ID;
+	handle ReferenceIndex;
+	char Name[OBJECT_NAME_SIZE];
+
+	char WindowIconPath[STRING_BUFFER_SIZE];
+	SDL_Window* Window;
+	SDL_Renderer* Renderer;
+	uint16 RendererFlags;
+	uint16 WindowFlags;
+	Vector2 Position;
+	Vector2 Dimensions;
+	Vector2 RendererDimensions; //currently unused
+	bool FixedRendererDimensions;
+
+	Pool Textures;
+	Pool TextureReferences;
+	Pool Sprites;
+	Pool SpriteReferences;
+} Window;
+
 typedef struct Actor {
 	bool IsUsed;
-	uint64 ID;
-	uint32 ReferenceIndex;
+	id ID;
+	handle ReferenceIndex;
 	char Name[OBJECT_NAME_SIZE];
+
 	FVector2 Position;
 	Vector2 Dimensions;
 	int32 Voice;
@@ -34,21 +57,23 @@ typedef struct Actor {
 
 typedef struct Sprite {
 	bool IsUsed;
-	uint64 ID;
-	uint32 ReferenceIndex;
+	id ID;
+	handle ReferenceIndex;
 	char Name[OBJECT_NAME_SIZE];
-	uint32 TextureReference; //this cannot be a Texture* because I handle it and I'm clumsy
-	uint32 TextureID;
+
+	handle WindowReference;
+	id WindowID;
+	handle TextureReference; //this cannot be a Texture* because I handle it and I'm clumsy
+	id TextureID;
 	SpriteRenderParameters RenderParameters;
-	void (*Routine)(struct Sprite*, Engine*);
-	void* CustomData;
 } Sprite;
 
 typedef struct Timer {
 	bool IsUsed;
-	uint64 ID;
-	uint32 ReferenceIndex;
+	id ID;
+	handle ReferenceIndex;
 	char Name[OBJECT_NAME_SIZE];
+
 	uint8 TimerType;
 	uint8 UnitType;
 	bool Expired;
@@ -58,9 +83,10 @@ typedef struct Timer {
 
 typedef struct Gamepad {
 	bool IsUsed;
-	uint64 ID;
-	uint32 ReferenceIndex;
+	id ID;
+	handle ReferenceIndex;
 	char Name[OBJECT_NAME_SIZE];
+
 	SDL_GameController* Gamepad;
 	uint8 PreviousState[NUM_GAMEPAD_BUTTONS];
 	double PreviousTriggersState[NUM_GAMEPAD_TRIGGERS];
@@ -73,35 +99,40 @@ typedef struct Gamepad {
 
 typedef struct Texture {
 	bool IsUsed;
-	uint64 ID;
-	uint32 ReferenceIndex;
+	id ID;
+	handle ReferenceIndex;
 	char Name[OBJECT_NAME_SIZE];
+
 	SDL_Texture* Texture;
+	handle RendererIndex;
+	id RendererID;
 	char File[STRING_BUFFER_SIZE];
 } Texture;
 
 typedef struct Sound {
 	bool IsUsed;
-	uint64 ID;
-	uint32 ReferenceIndex;
+	id ID;
+	handle ReferenceIndex;
 	char Name [OBJECT_NAME_SIZE];
+
 	Mix_Chunk* Sound;
 	char File[STRING_BUFFER_SIZE];
 } Sound;
 
 typedef struct Music {
 	bool IsUsed;
-	uint64 ID;
-	uint32 ReferenceIndex;
+	id ID;
+	handle ReferenceIndex;
 	char Name [OBJECT_NAME_SIZE];
+
 	Mix_Music* Music;
 	char File[STRING_BUFFER_SIZE];
 } Music;
 
 typedef struct Object { //use for handling void* structs generically
 	bool IsUsed;
-	uint64 ID;
-	uint32 ReferenceIndex;
+	id ID;
+	handle ReferenceIndex;
 	char Name[OBJECT_NAME_SIZE];
 } Object;
 

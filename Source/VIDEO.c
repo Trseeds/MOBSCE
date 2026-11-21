@@ -1,71 +1,112 @@
 #include "MOBSCE.h"
 
-int8 InitVideo(Engine* Engine)
+handle CreateMWindow(char* WindowTitle, char* WindowIconPath, Vector2 Dimensions, Vector2 Position, uint16 WindowFlags, uint16 RendererFlags, Engine* Engine)
 {
-    const char Name[] = "InitVideo";
-    const char Parameters[] = "(Engine* Engine: 0x%p)";
+    const char Name[] = "CreateMWindow";
+    const char Parameters[] = "char* WindowTitle: \"%s\", char* WindowIconPath: \"%s\", Vector2 Dimensions: 0x%p, Vector2 Position: 0x%p, uint16 WindowFlags: %d, uint16 RendererFlags: %d, Engine* Engine: 0x%p";
     if(Engine)
     {
-        Engine->Video.Window = SDL_CreateWindow(Engine->Video.WindowTitle,SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,Engine->Video.LogicalDimensions.X*Engine->Video.WindowScale,Engine->Video.LogicalDimensions.Y*Engine->Video.WindowScale,Engine->Video.WindowFlags);
-        if(!Engine->Video.Window)
+        Window* NW = CreateObject(&Engine->Video.Windows,&Engine->Video.WindowReferences,Engine);
+        if(!NW)
         {
-            Error Error = {ERROR_SDL_FAILURE,"\0","Failed to create window!","\0","\0"};
+            Error Error = {WARNING_INVALID_PARAMETER,"\0","Failed to create window object.","\0","\0"};
             snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Engine);
-            snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_CreateWindow failed and returned 0x%p",Engine->Video.Window);
-            ThrowError(&Error,Engine);
-            return(ERROR_SDL_FAILURE);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,WindowTitle,WindowIconPath,&Dimensions,&Position,WindowFlags,RendererFlags,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"CreateObject failed and returned 0x%p",NW);
+            ThrowWarning(&Error,Engine);
+            return(SENTINEL_OBJECT);
+        }
+        NW->Window = SDL_CreateWindow(WindowTitle,Position.X,Position.Y,Dimensions.X,Dimensions.Y,WindowFlags);
+        if(!NW->Window)
+        {
+            Error Error = {WARNING_SDL_FAILURE,"\0","Failed to create window.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,WindowTitle,WindowIconPath,&Dimensions,&Position,WindowFlags,RendererFlags,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_CreateWindow failed and returned 0x%p",NW->Window);
+            ThrowWarning(&Error,Engine);
+            //kill window
+            return(SENTINEL_OBJECT);
+        }
+        //REPLACE -1 WITH DRIVER LISTING SYSTEM!
+        NW->Renderer = SDL_CreateRenderer(NW->Window,-1,RendererFlags);
+        if(!NW->Renderer)
+        {
+            Error Error = {WARNING_SDL_FAILURE,"\0","Failed to create renderer.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,WindowTitle,WindowIconPath,&Dimensions,&Position,WindowFlags,RendererFlags,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_CreateRenderer failed and returned 0x%p",NW->Renderer);
+            ThrowWarning(&Error,Engine);
+            //kill window and window
+            return(SENTINEL_OBJECT);
         }
 
-        Engine->Video.Renderer = SDL_CreateRenderer(Engine->Video.Window,-1,Engine->Video.RendererFlags);
-        if(!Engine->Video.Renderer)
-        {
-            Error Error = {ERROR_SDL_FAILURE,"\0","Failed to create renderer!","\0","\0"};
-            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Engine);
-            snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_CreateRenderer failed and returned 0x%p",Engine->Video.Renderer);
-            ThrowError(&Error,Engine);
-            return(ERROR_SDL_FAILURE);
-        }
-
-        SDL_Surface* Icon = IMG_Load(Engine->Video.WindowIconPath);
+        SDL_Surface* Icon = IMG_Load(WindowIconPath);
         if(!Icon)
         {
-            Error Error = {WARNING_SDL_FAILURE,"\0","Failed to create window icon.","\0","\0"};
+            Error Error = {WARNING_SDL_FAILURE,"\0","Failed to create icon.","\0","\0"};
             snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Engine);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,WindowTitle,WindowIconPath,&Dimensions,&Position,WindowFlags,RendererFlags,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"IMG_Load failed and returned 0x%p",Icon);
             ThrowWarning(&Error,Engine);
         }
-        if(Icon)
+        else
         {
-            SDL_SetWindowIcon(Engine->Video.Window,Icon);
-            SDL_FreeSurface(Icon);
+            SDL_SetWindowIcon(NW->Window,Icon);
         }
+        SDL_FreeSurface(Icon);
+        //REPLACE NEAREST WITH CONFIGURATION!!
+        SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY,"nearest");
 
-        SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
-        SDL_RenderSetLogicalSize(Engine->Video.Renderer,Engine->Video.LogicalDimensions.X,Engine->Video.LogicalDimensions.Y);
-
-        return(RETURN_SUCCESS);
+        NW->Sprites.AllocationThreshold = 1000;
+        NW->Sprites.ElementSize = sizeof(struct Sprite);
+        NW->Sprites.FreeFunction = NULL;
+        NW->SpriteReferences.AllocationThreshold = 10000;
+        NW->SpriteReferences.ElementSize = sizeof(struct Sprite*);
+        NW->SpriteReferences.PointerElements = true;
+        NW->Textures.AllocationThreshold = 10;
+        NW->Textures.ElementSize = sizeof(struct Texture);
+        NW->Textures.FreeFunction = &TextureFreeFunction;
+        NW->TextureReferences.AllocationThreshold = 100;
+        NW->TextureReferences.ElementSize = sizeof(struct Texture*);
+        NW->TextureReferences.PointerElements = true;
+        InitPool(&NW->Sprites,Engine);
+        InitPool(&NW->SpriteReferences,Engine);
+        InitPool(&NW->Textures,Engine);
+        InitPool(&NW->TextureReferences,Engine);
+        return(NW->ReferenceIndex);
     }
     return(ERROR_INVALID_ENGINE);
 }
 
-int8 CleanupVideo(Engine* Engine)
+void DestroyMWindow(Window* Window, Engine* Engine)
 {
     if(Engine)
     {
-        if(Engine->Video.Window)
+        if(Window->IsUsed)
         {
-            SDL_DestroyWindow(Engine->Video.Window);
+            for(sysuint i = 0; i < Window->Sprites.AllocatedElements; i++)
+            {
+                Sprite* S = &((Sprite*)Window->Sprites.BasePointer)[i];
+                if(S->IsUsed)
+                {
+                    DestroySprite(S,Window,Engine);
+                }
+            }
+            for(sysuint i = 0; i < Window->Textures.AllocatedElements; i++)
+            {
+                Texture* T = &((Texture*)Window->Textures.BasePointer)[i];
+                if(T->IsUsed)
+                {
+                    DestroyTexture(T,Window,Engine);
+                }
+            }
+            CleanupPool(&Window->Sprites,Engine);
+            CleanupPool(&Window->SpriteReferences,Engine);
+            CleanupPool(&Window->Textures,Engine);
+            CleanupPool(&Window->TextureReferences,Engine);
+            DestroyObject(&Engine->Video.Windows,&Engine->Video.WindowReferences,(Object*)Window,Engine);
         }
-        if(Engine->Video.Renderer)
-        {
-            SDL_DestroyRenderer(Engine->Video.Renderer);
-        }
-        return(RETURN_SUCCESS);
     }
-    return(ERROR_INVALID_ENGINE);
 }
 
 int8 DrawSprite(Sprite* Sprite, Engine* Engine)
@@ -84,9 +125,34 @@ int8 DrawSprite(Sprite* Sprite, Engine* Engine)
             return(WARNING_INVALID_PARAMETER);
         }
 
+        if(Sprite->TextureReference == SENTINEL_OBJECT || Sprite->TextureID == SENTINEL_ID)
+        {
+            //error
+        }
+        if(Sprite->WindowReference == SENTINEL_OBJECT || Sprite->WindowID == SENTINEL_ID)
+        {
+            //error
+        }
+        Window* SW = ((Window**)(Engine->Video.WindowReferences.BasePointer))[Sprite->WindowReference];
+        if(SW->ID != Sprite->WindowID)
+        {
+            //error
+        }
+        Texture* ST = ((Texture**)(SW->TextureReferences.BasePointer))[Sprite->TextureReference];
+        if(ST->ID != Sprite->TextureID)
+        {
+            //error
+        }
+        SDL_Renderer* SR = SW->Renderer;
+        if(!SR)
+        {
+            //error
+        }
+
         SpriteRenderParameters* RP = &Sprite->RenderParameters;
         SDL_Rect Source;
         SDL_Rect Destination;
+        RP->Texture = ST->Texture;
         Source.x = RP->Origin.X;
         Source.y = RP->Origin.Y;
         Source.w = RP->Origin.Z;
@@ -101,7 +167,7 @@ int8 DrawSprite(Sprite* Sprite, Engine* Engine)
         int ResultC = SDL_SetTextureColorMod(RP->Texture,RP->Tint.X,RP->Tint.Y,RP->Tint.Z);
 
         int ResultR = SDL_RenderCopyEx(
-            Engine->Video.Renderer,RP->Texture,
+            SR,RP->Texture,
             &Source,
             &Destination,
             RP->Angle,
@@ -129,33 +195,45 @@ int8 DrawSprite(Sprite* Sprite, Engine* Engine)
     return(ERROR_INVALID_ENGINE);
 }
 
-int8 Render(Engine* Engine)
+int8 RenderWindow(Window* Window, Engine* Engine)
 {
+    const char Name[] = "RenderWindow";
+    const char Parameters[] = "(Window* Window: 0x%p, Engine* Engine: 0x%p)";
     if(Engine)
     {
-        if(Engine->Config.Render)
+        if(Engine->Video.Render)
         {
-            Sprite* S = Engine->Sprites;
-            int ASM = Engine->Resource.AllocatedSpriteMemory;
-            Sprite** SR = Engine->SpriteReferences;
+            if(!Window)
+            {
+                Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid window.","\0","\0"};
+                snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+                snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Window,Engine);
+                snprintf(Error.Description,STRING_BUFFER_SIZE,"Window is NULL.");
+                ThrowWarning(&Error,Engine);
+                return(WARNING_INVALID_PARAMETER);
+            }
+            if(!Window->FixedRendererDimensions)
+            {
+                int w;
+                int h;
+                SDL_GetWindowSizeInPixels(Window->Window,&w,&h);
+                SDL_RenderSetLogicalSize(Window->Renderer,w,h);
+            }
+            Sprite* S = Window->Sprites.BasePointer;
+            sysuint ASM = Window->Sprites.AllocatedElements;
+            Sprite** SR = Window->SpriteReferences.BasePointer;
             //SDL_RenderClear(Engine->Video.Renderer);
             if(Engine->SpriteZResortNeeded)
             {
-                qsort(S, ASM, sizeof(Sprite), QSSortSpritesByZ);
-                for(int i = 0; i < ASM; i++)
-                {
-                    if(S[i].IsUsed)
-                    {
-                        SR[S[i].ReferenceIndex] = &S[i];
-                    }
-                }
+                qsort(S, ASM, sizeof(struct Sprite), QSSortSpritesByZ);
                 Engine->SpriteZResortNeeded = false;
             }
 
-            for(int i = 0; i < ASM; i++)
+            for(sysuint i = 0; i < ASM; i++)
             {
                 if(S[i].IsUsed)
                 {
+                    SR[S[i].ReferenceIndex] = &S[i];
                     if(S[i].RenderParameters.Visible)
                     {
                         DrawSprite(&S[i],Engine);
@@ -163,7 +241,7 @@ int8 Render(Engine* Engine)
                 }
             }
 
-            SDL_RenderPresent(Engine->Video.Renderer);
+            SDL_RenderPresent(Window->Renderer);
         }
         return(RETURN_SUCCESS);
     }

@@ -5,6 +5,8 @@
 #include "OBJECTS.h"
 
 typedef struct Clock {
+	Pool Timers;
+	Pool TimerReferences;
 	double DeltaTime;
 	uint64 PerfTime;
 	uint64 PrevPerfTime;

@@ -35,39 +35,61 @@ int8 InitAudio(Engine* Engine)
     return(ERROR_INVALID_ENGINE);
 }
 
-uint8 ScreenPan(int32 X, uint32 EdgeDistance, Engine* Engine)
+uint8 ScreenPan(int32 X, uint32 EdgeDistance, Window* Window, Engine* Engine)
 /*edge distance is how far away from the screen boundaries x can be before becoming fully silent.
 Note that this function is incapable of controlling the volume; use in conjunction with ScreenVolume.
 */
 {
-    int64 DomainMin = 0 - (int64)EdgeDistance;
-    int64 DomainMax = Engine->Video.LogicalDimensions.X + (int64)EdgeDistance;
-    int64 Pan = LinearMap(X,DomainMin,DomainMax,0,100);
-    if(Pan > 100)
+    const char Name[] = "ScreenPan";
+    const char Parameters[] = "int32 X: %d, uint32 EdgeDistance: %ld, Window* Window: 0x%p, Engine* Engine: 0x%p";
+    if(Window)
     {
-        Pan = 100;
+        int64 DomainMin = 0 - (int64)EdgeDistance;
+        int64 DomainMax = Window->Dimensions.X + (int64)EdgeDistance;
+        int64 Pan = LinearMap(X,DomainMin,DomainMax,0,100);
+        if(Pan > 100)
+        {
+            Pan = 100;
+        }
+        if(Pan < 0)
+        {
+            Pan = 0;
+        }
+        return((uint8)Pan);
     }
-    if(Pan < 0)
-    {
-        Pan = 0;
-    }
-    return((uint8)Pan);
+    Error Error = {ERROR_INVALID_PARAMETER,"\0","Window is invalid.","\0","\0"};
+    snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+    snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,X,EdgeDistance,Window,Engine);
+    snprintf(Error.Description,STRING_BUFFER_SIZE,"Window is NULL.");
+    ThrowWarning(&Error,Engine);
+    return(50);
 }
 
-uint8 ScreenVolume(int32 X, uint32 EdgeDistance, Engine* Engine)
+uint8 ScreenVolume(int32 X, uint32 EdgeDistance, Window* Window, Engine* Engine)
 {
-    int64 DomainMin = 0 - (int64)EdgeDistance;
-    int64 DomainMax = Engine->Video.LogicalDimensions.X + (int64)EdgeDistance;
-    int64 Volume = LinearMap(X,DomainMin,DomainMax,0,200);
-    if(Volume > 100)
+    const char Name[] = "ScreenVolume";
+    const char Parameters[] = "int32 X: %d, uint32 EdgeDistance: %ld, Window* Window: 0x%p, Engine* Engine: 0x%p";
+    if(Window)
     {
-        Volume = 200 - Volume;
+        int64 DomainMin = 0 - (int64)EdgeDistance;
+        int64 DomainMax = Window->Dimensions.X + (int64)EdgeDistance;
+        int64 Volume = LinearMap(X,DomainMin,DomainMax,0,200);
+        if(Volume > 100)
+        {
+            Volume = 200 - Volume;
+        }
+        if(Volume < 0)
+        {
+            Volume = 0;
+        }
+        return((uint8)Volume);
     }
-    if(Volume < 0)
-    {
-        Volume = 0;
-    }
-    return((uint8)Volume);
+    Error Error = {ERROR_INVALID_PARAMETER,"\0","Window is invalid.","\0","\0"};
+    snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+    snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,X,EdgeDistance,Window,Engine);
+    snprintf(Error.Description,STRING_BUFFER_SIZE,"Window is NULL.");
+    ThrowWarning(&Error,Engine);
+    return(100);
 }
 
 int8 PlaySound(Mix_Chunk* Sound, int32 Voice, uint8 Volume, uint8 Pan, Engine* Engine)
@@ -82,7 +104,7 @@ int8 PlaySound(Mix_Chunk* Sound, int32 Voice, uint8 Volume, uint8 Pan, Engine* E
             Error Error = {WARNING_INVALID_PARAMETER,"\0","Sound is not valid.","\0","\0"};
             snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
             snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Sound,Voice,Volume,Pan,Engine);
-            snprintf(Error.Description,STRING_BUFFER_SIZE,"Pointer to sound is NULL.");
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"Sound is NULL.");
             ThrowWarning(&Error,Engine);
             return(WARNING_INVALID_PARAMETER);
         }

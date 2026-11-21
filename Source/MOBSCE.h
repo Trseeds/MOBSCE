@@ -20,14 +20,13 @@ typedef struct Engine Engine;
 #include "AUDIO.h"
 #include "VIDEO.h"
 #include "INPUT.h"
-#include "CONFIG.h"
 #include "RESOURCE.h"
 #include "CLOCK.h"
 
 #define MOBSCE_VERSION_RELEASE 0
-#define MOBSCE_VERSION_FEATURE 30
+#define MOBSCE_VERSION_FEATURE 32
 #define MOBSCE_VERSION_PATCH 0
-#define MOBSCE_VERSION "0.30.0"
+#define MOBSCE_VERSION "PRE 0.31.0"
 
 #define EVENT_QUEUE_SIZE 512
 
@@ -55,7 +54,7 @@ enum Errors {
 #define WARNING_DISABLE 0
 
 #define RETURN_SUCCESS 0
-#define SENTINEL_OBJECT (uint32)(0-1)
+#define SENTINEL_OBJECT (handle)UNSIGNED_TYPE_MAX_VAL
 #define SENTINEL_ID 0
 
 typedef struct Engine Engine;
@@ -71,26 +70,14 @@ typedef struct Error {
 typedef struct Engine {
 	char BasePath[STRING_BUFFER_SIZE];
 	char ConfigPath[STRING_BUFFER_SIZE];
-	Config Config;
 	Audio Audio;
 	Video Video;
 	Input Input;
 	Clock Clock;
-	Resource Resource;
-	Actor* Actors;
-	Actor** ActorReferences;
-	Sprite* Sprites;
-	Sprite** SpriteReferences;
-	Timer* Timers;
-	Timer** TimerReferences;
-	Sound* Sounds;
-	Sound** SoundReferences;
-	Music* Musics;
-	Music** MusicReferences;
-	Texture* Textures;
-	Texture** TextureReferences;
+	Pool Actors;
+	Pool ActorReferences;
 	SDL_Event Events[EVENT_QUEUE_SIZE];
-	uint64 IDCounter;
+	id IDCounter;
 	uint8 SpriteZResortNeeded;
 	int8 ERROR_LEVEL;
 	int8 WARNING_LEVEL;
@@ -99,7 +86,7 @@ typedef struct Engine {
 
 void ThrowError(Error* Error, Engine* Engine);
 void ThrowWarning(Error* Warning, Engine* Engine);
-uint64 GetNewObjectID(Engine* Engine);
+id GetNewObjectID(Engine* Engine);
 int64 LinearMap(int64 Number, int64 DomainMin, int64 DomainMax, int64 RangeMin, int64 RangeMax);
 void SeedRNG(Engine* Engine);
 int64 GetRandomNumber(int64 Min, int64 Max);
@@ -108,9 +95,18 @@ void CleanupSDL();
 int8 GetSDLEvents(Engine* Engine);
 int8 GetBasePath(Engine* Engine);
 char* GetAssetPath(char* Asset, char* Output, Engine* Engine);
-Engine* InitEngine(char* ConfigFile, char* WindowTitle, char* WindowIconPath, int8 ERROR_LEVEL, int8 WARNING_LEVEL, uint32 AllocationThreshold, bool Render, bool Audiate, Config* Config);
-void TickObjects(Engine* Engine);
+Engine* InitEngine(int8 ERROR_LEVEL, int8 WARNING_LEVEL, bool Render, bool Audiate);
+void TickActors(Engine* Engine);
 int8 RunEngine(Engine* Engine);
 int8 CleanupEngine(Engine* Engine);
+
+static inline Window* GetMWindow(handle ReferenceIndex, Engine* Engine){return(((Window**)(Engine->Video.WindowReferences.BasePointer))[ReferenceIndex]);}
+static inline Sound* GetSound(handle ReferenceIndex, Engine* Engine){return(((Sound**)(Engine->Audio.SoundReferences.BasePointer))[ReferenceIndex]);}
+static inline Music* GetMusic(handle ReferenceIndex, Engine* Engine){return(((Music**)(Engine->Audio.MusicReferences.BasePointer))[ReferenceIndex]);}
+static inline Texture* GetTexture(handle ReferenceIndex, Window* Window, Engine* Engine){return(((Texture**)(Window->TextureReferences.BasePointer))[ReferenceIndex]);}
+static inline Sprite* GetSprite(handle ReferenceIndex, Window* Window, Engine* Engine){return(((Sprite**)(Window->SpriteReferences.BasePointer))[ReferenceIndex]);}
+static inline Actor* GetActor(handle ReferenceIndex, Engine* Engine){return(((Actor**)(Engine->ActorReferences.BasePointer))[ReferenceIndex]);}
+static inline Timer* GetTimer(handle ReferenceIndex, Engine* Engine){return(((Timer**)(Engine->Clock.TimerReferences.BasePointer))[ReferenceIndex]);}
+static inline Gamepad* GetGamepad(handle ReferenceIndex, Engine* Engine){return(((Gamepad**)(Engine->Input.GamepadReferences.BasePointer))[ReferenceIndex]);}
 
 #endif

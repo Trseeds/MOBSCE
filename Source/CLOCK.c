@@ -52,8 +52,8 @@ int8 TickTimers(Engine* Engine) //i've {created {a {monster}}}
 {
     if(Engine)
     {
-        Timer* T = Engine->Timers;
-        int ATM = Engine->Resource.AllocatedTimerMemory;
+        Timer* T = Engine->Clock.Timers.BasePointer;
+        int ATM = Engine->Clock.Timers.AllocatedElements;
         for(int i = 0; i < ATM; i++)
         {
             if(T[i].IsUsed)

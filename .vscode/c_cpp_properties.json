@@ -4,8 +4,7 @@
             "name": "windows-gcc-x64",
             "includePath": [
                 "${workspaceFolder}/Source",
-                "${workspaceFolder}/Libraries/SDL2/include",
-                "${workspaceFolder}/Libraries/INIH"
+                "${workspaceFolder}/Libraries/SDL2/include"
             ],
             "compilerPath": "A:/Programs/TDM-GCC-64/bin/gcc.exe",
             "cStandard": "${default}",

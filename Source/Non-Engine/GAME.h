@@ -52,6 +52,18 @@ typedef struct CADGeneric {
     uint64 GodID;
 } CADGeneric;
 
+typedef struct CADTest {
+    CADPhysics Physics;
+    handle UL;
+    handle UR;
+    handle LL;
+    handle LR;
+    handle WUL;
+    handle WUR;
+    handle WLL;
+    handle WLR;
+} CADTest;
+
 enum CADTypes {
     CAD_GENERIC,
     CAD_GOD,
@@ -65,11 +77,6 @@ enum ActorTypes {
     ACT_PLAYER,
     ACT_MONSTER
 };
-
-typedef struct CSD {
-    uint32 ActorReference;
-    uint64 ActorID;
-} CSD;
 
 enum Textures {
     TXTR_BG,

@@ -119,9 +119,9 @@ int8 GetGamepadInput(Engine* Engine)
                 }
             }
         }
-        int AGPM = Engine->Resource.AllocatedGamepadMemory;
-        Gamepad* G = Engine->Input.Gamepads;
-        for(int i = 0; i < AGPM; i++)
+        int AGPM = Engine->Input.Gamepads.AllocatedElements;
+        Gamepad* G = Engine->Input.Gamepads.BasePointer;
+        for(sysuint i = 0; i < AGPM; i++)
         {
             if(G[i].IsUsed)
             {
@@ -183,16 +183,16 @@ int8 GetInput(Engine* Engine)
         Input* EI = &Engine->Input;
         EI->SDL_Keystate = (Uint8*)SDL_GetKeyboardState(NULL);
         EI->SDL_MouseState = SDL_GetMouseState(&EI->MousePosition.X,&EI->MousePosition.Y);
-        EI->MousePosition.X /= Engine->Video.WindowScale;
-        EI->MousePosition.Y /= Engine->Video.WindowScale;
+        // EI->MousePosition.X /= Engine->Video.WindowScale;
+        // EI->MousePosition.Y /= Engine->Video.WindowScale;
         EI->VerticalMouseScroll = 0;
         EI->HorizontalMouseScroll = 0;
         memset(EI->KeysUp,0,sizeof(EI->KeysUp));
         memset(EI->KeysDown,0,sizeof(EI->KeysDown));
         memset(EI->MouseUp,0,sizeof(EI->MouseUp));
         memset(EI->MouseDown,0,sizeof(EI->MouseDown));
-        int AGPM = Engine->Resource.AllocatedGamepadMemory;
-        Gamepad* G = Engine->Input.Gamepads;
+        int AGPM = Engine->Input.Gamepads.AllocatedElements;
+        Gamepad* G = Engine->Input.Gamepads.BasePointer;
         for(int i = 0; i < AGPM; i++)
         {
             if(G[i].IsUsed)
