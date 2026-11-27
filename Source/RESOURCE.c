@@ -819,7 +819,7 @@ handle GetObjectByProperty(void* MemberValue, size_t MemberOffset, size_t Member
 {
     size_t SOR = Objects->ElementSize;
     uint32 ARM = Objects->AllocatedElements;
-    bytepointer BP = *(bytepointer*)Objects->BasePointer;
+    bytepointer BP = (bytepointer)Objects->BasePointer;
     for(uint32 i = 0; i < ARM; i++)
     {
         size_t Offset = i * SOR;

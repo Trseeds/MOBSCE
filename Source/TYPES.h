@@ -56,4 +56,22 @@ typedef struct FVector4 {
 	float W;
 } FVector4;
 
+typedef struct DVector2 {
+	double X;
+	double Y;
+} DVector2;
+
+typedef struct DVector3 {
+	double X;
+	double Y;
+	double Z;
+} DVector3;
+
+typedef struct DVector4 {
+	double X;
+	double Y;
+	double Z;
+	double W;
+} DVector4;
+
 #endif

@@ -5,20 +5,9 @@
 #include "TYPES.h"
 #include "BUTTONS.h"
 #include "RESOURCE.h"
+#include "INPUT.h"
 
 #define OBJECT_NAME_SIZE 128
-
-typedef struct SpriteRenderParameters {
-	SDL_Texture* Texture; //this can be a raw SDL_Texture* because SDL handles it and they don't move.
-	Vector3 Position;
-	Vector4 Origin;
-	Vector2 Dimensions;
-	uint8 Transparency;
-	double Angle;
-	uint8 Flip;
-	Vector3 Tint;
-	bool Visible;
-} SpriteRenderParameters;
 
 typedef struct Window {
 	bool IsUsed;
@@ -26,6 +15,7 @@ typedef struct Window {
 	handle ReferenceIndex;
 	char Name[OBJECT_NAME_SIZE];
 
+	uint32 EventID;
 	char WindowIconPath[STRING_BUFFER_SIZE];
 	SDL_Window* Window;
 	SDL_Renderer* Renderer;
@@ -33,8 +23,9 @@ typedef struct Window {
 	uint16 WindowFlags;
 	Vector2 Position;
 	Vector2 Dimensions;
-	Vector2 RendererDimensions; //currently unused
+	Vector2 RendererDimensions;
 	bool FixedRendererDimensions;
+	bool IsFocused;
 
 	Pool Textures;
 	Pool TextureReferences;
@@ -54,6 +45,18 @@ typedef struct Actor {
 	void (*Routine)(struct Actor*, Engine*);
 	void* CustomData;
 } Actor;
+
+typedef struct SpriteRenderParameters {
+	SDL_Texture* Texture; //this can be a raw SDL_Texture* because SDL handles it and they don't move.
+	Vector3 Position;
+	Vector4 Origin;
+	Vector2 Dimensions;
+	uint8 Transparency;
+	double Angle;
+	uint8 Flip;
+	Vector3 Tint;
+	bool Visible;
+} SpriteRenderParameters;
 
 typedef struct Sprite {
 	bool IsUsed;

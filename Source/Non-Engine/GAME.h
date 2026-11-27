@@ -54,14 +54,6 @@ typedef struct CADGeneric {
 
 typedef struct CADTest {
     CADPhysics Physics;
-    handle UL;
-    handle UR;
-    handle LL;
-    handle LR;
-    handle WUL;
-    handle WUR;
-    handle WLL;
-    handle WLR;
 } CADTest;
 
 enum CADTypes {

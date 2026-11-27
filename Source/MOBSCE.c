@@ -285,7 +285,7 @@ int8 RunEngine(Engine* Engine)
         GetInput(Engine);
         TickActors(Engine);
         KeepTime(Engine);
-        SeedRNG(Engine);
+        //SeedRNG(Engine);
         TickTimers(Engine);
         MixMusicVolume(Engine);
         return(RETURN_SUCCESS);

@@ -57,6 +57,8 @@ handle CreateMWindow(char* WindowTitle, char* WindowIconPath, Vector2 Dimensions
         //REPLACE NEAREST WITH CONFIGURATION!!
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY,"nearest");
 
+        SDL_GetRendererOutputSize(NW->Renderer,&NW->RendererDimensions.X,&NW->RendererDimensions.Y);
+        NW->EventID = SDL_GetWindowID(NW->Window);
         NW->Sprites.AllocationThreshold = 1000;
         NW->Sprites.ElementSize = sizeof(struct Sprite);
         NW->Sprites.FreeFunction = NULL;
@@ -69,6 +71,10 @@ handle CreateMWindow(char* WindowTitle, char* WindowIconPath, Vector2 Dimensions
         NW->TextureReferences.AllocationThreshold = 100;
         NW->TextureReferences.ElementSize = sizeof(struct Texture*);
         NW->TextureReferences.PointerElements = true;
+        strncpy(NW->Name,WindowTitle,OBJECT_NAME_SIZE);
+        NW->Name[OBJECT_NAME_SIZE-1] = '\0';
+        strncpy(NW->WindowIconPath,WindowIconPath,STRING_BUFFER_SIZE);
+        NW->WindowIconPath[STRING_BUFFER_SIZE-1] = '\0';
         InitPool(&NW->Sprites,Engine);
         InitPool(&NW->SpriteReferences,Engine);
         InitPool(&NW->Textures,Engine);
@@ -195,9 +201,9 @@ int8 DrawSprite(Sprite* Sprite, Engine* Engine)
     return(ERROR_INVALID_ENGINE);
 }
 
-int8 RenderWindow(Window* Window, Engine* Engine)
+int8 RenderMWindow(Window* Window, Engine* Engine)
 {
-    const char Name[] = "RenderWindow";
+    const char Name[] = "RenderMWindow";
     const char Parameters[] = "(Window* Window: 0x%p, Engine* Engine: 0x%p)";
     if(Engine)
     {
@@ -214,15 +220,18 @@ int8 RenderWindow(Window* Window, Engine* Engine)
             }
             if(!Window->FixedRendererDimensions)
             {
-                int w;
-                int h;
-                SDL_GetWindowSizeInPixels(Window->Window,&w,&h);
-                SDL_RenderSetLogicalSize(Window->Renderer,w,h);
+                int* w = &Window->Dimensions.X;
+                int* h = &Window->Dimensions.Y;
+                SDL_GetWindowSizeInPixels(Window->Window,w,h);
+                SDL_RenderSetLogicalSize(Window->Renderer,*w,*h);
+                Window->RendererDimensions.X = Window->Dimensions.X;
+                Window->RendererDimensions.Y = Window->Dimensions.Y;
             }
+            uint32 WF = SDL_GetWindowFlags(Window->Window);
+            Window->IsFocused = (WF & SDL_WINDOW_INPUT_FOCUS);
             Sprite* S = Window->Sprites.BasePointer;
             sysuint ASM = Window->Sprites.AllocatedElements;
             Sprite** SR = Window->SpriteReferences.BasePointer;
-            //SDL_RenderClear(Engine->Video.Renderer);
             if(Engine->SpriteZResortNeeded)
             {
                 qsort(S, ASM, sizeof(struct Sprite), QSSortSpritesByZ);
@@ -246,4 +255,37 @@ int8 RenderWindow(Window* Window, Engine* Engine)
         return(RETURN_SUCCESS);
     }
     return(ERROR_INVALID_ENGINE);
+}
+
+void ResizeRenderer(Window* Window, int W, int H)
+{
+    if(Window)
+    {
+        if(Window->Renderer)
+        {
+            SDL_RenderSetLogicalSize(Window->Renderer,W,H);
+        }
+    }
+}
+
+void ResizeMWindow(Window* Window, int W, int H)
+{
+    if(Window)
+    {
+        if(Window->Window)
+        {
+            SDL_SetWindowSize(Window->Window,W,H);
+        }
+    }
+}
+
+void MoveMWindow(Window* Window, int X, int Y)
+{
+    if(Window)
+    {
+        if(Window->Window)
+        {
+            SDL_SetWindowPosition(Window->Window,X,Y);
+        }
+    }
 }
