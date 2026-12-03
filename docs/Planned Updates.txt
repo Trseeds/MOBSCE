@@ -1,25 +1,13 @@
 MOBSCE Planned Updates:
 
-Feature - Move ResourceInfo clutter into pools themselves. - done
-Implementation - Retain Engine->blahblahblah but internally use (PoolHeader*)(Pool)->blahblahblah.
-API Impact - None.
-
 Feature - Text Objects.
 Implementation - SDL_TTF.
 API Impact - Optional.
 
 Feature - Palettized Textures.
-Implementation - Shaders?.
+Implementation - Shaders?
 API Impact - TBD.
-
-Feature - Window Objects. - Done
-Implmentation - TBD.
-API Impact - Cataclysmic.
 
 Feature - Shrink reference pools.
 Implementation - Linear search through the region to be emancipated.
 API Impact - None.
-
-Feature - Resizeable Renderers
-Implementation - I figured it out.
-API Impact - idk.

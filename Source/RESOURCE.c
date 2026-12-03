@@ -122,7 +122,26 @@ bool PoolMustExpand(Pool* Pool)
 
 bool PoolCanBeShrunk(Pool* Pool)
 {
-    return((Pool->AllocatedElements - Pool->UsedElements) >= Pool->AllocationThreshold && (Pool->AllocatedElements - Pool->AllocationThreshold) > Pool->AllocationThreshold);
+    return((Pool->AllocatedElements - Pool->UsedElements) >= Pool->AllocationThreshold && (Pool->AllocatedElements - Pool->AllocationThreshold) >= Pool->AllocationThreshold);
+}
+
+bool ReferencePoolCanBeShrunk(Pool* Pool)
+{
+    if(PoolCanBeShrunk(Pool))
+    {
+        sysuint StartAt = Pool->AllocatedElements - Pool->AllocationThreshold;
+        sysuint StopAt  = Pool->AllocatedElements;
+        void** RP = (void**)Pool->BasePointer;
+        for(sysuint i = StartAt; i < StopAt; i++)
+        {
+            if(RP[i] != NULL)
+            {
+                return(false);
+            }
+        }
+        return(true);
+    }
+    return(false);
 }
 
 void* FindOpenResourceSpace(Pool* Pool)
@@ -147,7 +166,7 @@ sysuint FindOpenReferenceSpace(Pool* Pool)
             return(i);
         }
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 void RebuildReferences(Pool* Objects, Pool* References)
@@ -280,10 +299,9 @@ int8 CleanupPool(Pool* Pool, Engine* Engine)
     {
         if(Pool && Pool->BasePointer)
         {   
-            sysuint PoolSize = Pool->ElementSize*Pool->AllocatedElements;
-            for(sysuint i = 0; i < Pool->AllocatedElements; i += PoolSize)
+            for(sysuint i = 0; i < Pool->AllocatedElements; i++)
             {
-                void* Element = Pool->BasePointer+i;
+                void* Element = Pool->BasePointer+(i*Pool->ElementSize);
                 if(!Pool->PointerElements)
                 {
                     if(Pool->FreeFunction)
@@ -302,6 +320,7 @@ int8 CleanupPool(Pool* Pool, Engine* Engine)
                     }
                 }
             }
+            sysuint PoolSize = Pool->ElementSize*Pool->AllocatedElements;
             OSMemoryFree(Pool,PoolSize);
             return(RETURN_SUCCESS);
         }
@@ -320,10 +339,13 @@ void* CreateObject(Pool* Objects, Pool* References, Engine* Engine)
 {
     if(Engine)
     {
+        if(PoolMustExpand(References))
+        {
+            ExtendPool(References,Engine);
+        }
         if(PoolMustExpand(Objects))
         {
             ExtendPool(Objects,Engine);
-            ExtendPool(References,Engine);
             qsort(Objects->BasePointer,Objects->AllocatedElements,Objects->ElementSize,QSCompactObjectPool);
             RebuildReferences(Objects,References);
         }
@@ -334,6 +356,7 @@ void* CreateObject(Pool* Objects, Pool* References, Engine* Engine)
         NewObject->IsUsed = true;
         NewObject->ID = GetNewObjectID(Engine);
         Objects->UsedElements++;
+        References->UsedElements++;
         return(NewObject);
     }
     return(NULL);
@@ -353,7 +376,7 @@ handle CreateSound(char* File, char* OName, Engine* Engine)
             snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"Mix_LoadWAV failed and returned 0x%p.",SoundT);
             ThrowWarning(&Error,Engine);
-            return(SENTINEL_OBJECT);
+            return(SENTINEL_HANDLE);
         }
 
         Sound* S = CreateObject(&Engine->Audio.Sounds,&Engine->Audio.SoundReferences,Engine);
@@ -364,7 +387,7 @@ handle CreateSound(char* File, char* OName, Engine* Engine)
         S->File[STRING_BUFFER_SIZE-1] = '\0';
         return(S->ReferenceIndex);
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle CreateMusic(char* File, char* OName, Engine* Engine)
@@ -381,7 +404,7 @@ handle CreateMusic(char* File, char* OName, Engine* Engine)
             snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"Mix_LoadMUS failed and returned 0x%p.",MusicT);
             ThrowWarning(&Error,Engine);
-            return(SENTINEL_OBJECT);
+            return(SENTINEL_HANDLE);
         }
 
         Music* M = CreateObject(&Engine->Audio.Musics,&Engine->Audio.MusicReferences,Engine);
@@ -392,7 +415,7 @@ handle CreateMusic(char* File, char* OName, Engine* Engine)
         M->File[STRING_BUFFER_SIZE-1] = '\0';
         return(M->ReferenceIndex);
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle CreateTexture(char* File, char* OName, Window* Window, Engine* Engine)
@@ -408,7 +431,7 @@ handle CreateTexture(char* File, char* OName, Window* Window, Engine* Engine)
             snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,Window,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"Window is NULL.");
             ThrowWarning(&Error,Engine);
-            return(SENTINEL_OBJECT);
+            return(SENTINEL_HANDLE);
         }
         if(!Window->Renderer)
         {
@@ -417,7 +440,7 @@ handle CreateTexture(char* File, char* OName, Window* Window, Engine* Engine)
             snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,Window,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"Renderer is NULL.");
             ThrowWarning(&Error,Engine);
-            return(SENTINEL_OBJECT);
+            return(SENTINEL_HANDLE);
         }
         SDL_Surface* S = IMG_Load(File);
         if(!S)
@@ -427,7 +450,7 @@ handle CreateTexture(char* File, char* OName, Window* Window, Engine* Engine)
             snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,Window,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"IMG_Load failed and returned 0x%p.",S);
             ThrowWarning(&Error,Engine);
-            return(SENTINEL_OBJECT);
+            return(SENTINEL_HANDLE);
         }
         SDL_Texture* TextureT = SDL_CreateTextureFromSurface(Window->Renderer,S);
         SDL_FreeSurface(S);
@@ -438,7 +461,7 @@ handle CreateTexture(char* File, char* OName, Window* Window, Engine* Engine)
             snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,Window,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_CreateTextureFromSurface failed and returned 0x%p.",TextureT);
             ThrowWarning(&Error,Engine);
-            return(SENTINEL_OBJECT);
+            return(SENTINEL_HANDLE);
         }
 
         Texture* T = CreateObject(&Window->Textures,&Window->TextureReferences,Engine);
@@ -449,7 +472,7 @@ handle CreateTexture(char* File, char* OName, Window* Window, Engine* Engine)
         T->File[STRING_BUFFER_SIZE-1] = '\0';
         return(T->ReferenceIndex);
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle CreateSprite(char* OName, Window* Window, Engine* Engine)
@@ -465,7 +488,7 @@ handle CreateSprite(char* OName, Window* Window, Engine* Engine)
             snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,OName,Window,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"Window is NULL.");
             ThrowWarning(&Error,Engine);
-            return(SENTINEL_OBJECT);
+            return(SENTINEL_HANDLE);
         }
         if(!Window->Renderer)
         {
@@ -474,7 +497,7 @@ handle CreateSprite(char* OName, Window* Window, Engine* Engine)
             snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,OName,Window,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"Renderer is NULL.");
             ThrowWarning(&Error,Engine);
-            return(SENTINEL_OBJECT);
+            return(SENTINEL_HANDLE);
         }
 
         Sprite* S = CreateObject(&Window->Sprites,&Window->SpriteReferences,Engine);
@@ -492,7 +515,7 @@ handle CreateSprite(char* OName, Window* Window, Engine* Engine)
         Engine->SpriteZResortNeeded = true;
         return(S->ReferenceIndex);
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle CreateActor(char* OName, void (*Routine)(struct Actor*, Engine*), void* CustomData, Engine* Engine)
@@ -507,7 +530,7 @@ handle CreateActor(char* OName, void (*Routine)(struct Actor*, Engine*), void* C
 
         return(A->ReferenceIndex);
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle CreateTimer(char* Name, uint8 TimerType, uint8 UnitType, uint64 StopAt, Engine* Engine)
@@ -540,7 +563,7 @@ handle CreateTimer(char* Name, uint8 TimerType, uint8 UnitType, uint64 StopAt, E
 
         return(T->ReferenceIndex);
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle CreateGamepad(SDL_GameController* Controller, Engine* Engine)
@@ -551,7 +574,7 @@ handle CreateGamepad(SDL_GameController* Controller, Engine* Engine)
         G->Gamepad = Controller;
         return(G->ReferenceIndex);
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 //free =================================================================================================================================================================================================================
@@ -623,18 +646,28 @@ void DestroyObject(Pool* Objects, Pool* References, Object* Object, Engine* Engi
     {
         if(Object && Object->IsUsed)
         {
+            if(Object->ReferenceIndex != SENTINEL_HANDLE)
+            {
+                ((void**)References->BasePointer)[Object->ReferenceIndex] = NULL;
+            }
+            if(Objects->FreeFunction)
+            {
+                Objects->FreeFunction(Object);
+            }
+            memset(Object,0,sizeof(struct Object)); //clears the header, not the actual object. objects are beheaded, not cremated.
+            Objects->UsedElements--;
+            References->UsedElements--;
+
             if(PoolCanBeShrunk(Objects))
             {
                 qsort(Objects->BasePointer,Objects->AllocatedElements,Objects->ElementSize,QSCompactObjectPool);
                 ShrinkPool(Objects,Engine);
                 RebuildReferences(Objects,References);
             }
-
-            if(Objects->FreeFunction)
+            if(ReferencePoolCanBeShrunk(References))
             {
-                Objects->FreeFunction(Object);
+                ShrinkPool(References,Engine);
             }
-            memset(Object,0,sizeof(struct Object)); //clears the header, not the actual object. objects are beheaded, not cremated.
             return;
         }
         Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid object.","\0","\0"};
@@ -833,7 +866,7 @@ handle GetObjectByProperty(void* MemberValue, size_t MemberOffset, size_t Member
             }
         }
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetSoundByName(char* Name, Engine* Engine)
@@ -844,7 +877,7 @@ handle GetSoundByName(char* Name, Engine* Engine)
         memcpy(RealName,Name,strlen(Name));
         return(GetObjectByProperty(RealName,offsetof(struct Sound,Name),OBJECT_NAME_SIZE,&Engine->Audio.Sounds));
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetSoundByID(id ID, Engine* Engine)
@@ -853,7 +886,7 @@ handle GetSoundByID(id ID, Engine* Engine)
     {
         return(GetObjectByProperty(&ID,offsetof(struct Sound,ID),sizeof(id),&Engine->Audio.Sounds));
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetSoundByFile(char* File, Engine* Engine)
@@ -864,7 +897,7 @@ handle GetSoundByFile(char* File, Engine* Engine)
         memcpy(RealFile,File,STRING_BUFFER_SIZE);
         return(GetObjectByProperty(RealFile,offsetof(struct Sound,File),STRING_BUFFER_SIZE,&Engine->Audio.Sounds));
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetMusicByName(char* Name, Engine* Engine)
@@ -875,7 +908,7 @@ handle GetMusicByName(char* Name, Engine* Engine)
         memcpy(RealName,Name,strlen(Name));
         return(GetObjectByProperty(RealName,offsetof(struct Music,Name),OBJECT_NAME_SIZE,&Engine->Audio.Musics));
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetMusicByID(id ID, Engine* Engine)
@@ -884,7 +917,7 @@ handle GetMusicByID(id ID, Engine* Engine)
     {
         return(GetObjectByProperty(&ID,offsetof(struct Music,ID),sizeof(id),&Engine->Audio.Musics));
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetMusicByFile(char* File, Engine* Engine)
@@ -895,7 +928,7 @@ handle GetMusicByFile(char* File, Engine* Engine)
         memcpy(RealFile,File,STRING_BUFFER_SIZE);
         return(GetObjectByProperty(RealFile,offsetof(struct Sound,File),STRING_BUFFER_SIZE,&Engine->Audio.Musics));
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetTextureByName(char* OName, Window* Window, Engine* Engine)
@@ -916,7 +949,7 @@ handle GetTextureByName(char* OName, Window* Window, Engine* Engine)
         snprintf(Error.Description,STRING_BUFFER_SIZE,"Textures, TextureReferences, Sprites, or SpriteReferences are NULL.");
         ThrowWarning(&Error,Engine);
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetTextureByID(id ID, Window* Window, Engine* Engine)
@@ -935,7 +968,7 @@ handle GetTextureByID(id ID, Window* Window, Engine* Engine)
         snprintf(Error.Description,STRING_BUFFER_SIZE,"Textures, TextureReferences, Sprites, or SpriteReferences are NULL.");
         ThrowWarning(&Error,Engine);
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetTextureByFile(char* File, Window* Window, Engine* Engine)
@@ -956,7 +989,7 @@ handle GetTextureByFile(char* File, Window* Window, Engine* Engine)
         snprintf(Error.Description,STRING_BUFFER_SIZE,"Textures, TextureReferences, Sprites, or SpriteReferences are NULL.");
         ThrowWarning(&Error,Engine);
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetSpriteByName(char* OName, Window* Window, Engine* Engine)
@@ -977,7 +1010,7 @@ handle GetSpriteByName(char* OName, Window* Window, Engine* Engine)
         snprintf(Error.Description,STRING_BUFFER_SIZE,"Textures, TextureReferences, Sprites, or SpriteReferences are NULL.");
         ThrowWarning(&Error,Engine);
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetSpriteByID(id ID, Window* Window, Engine* Engine)
@@ -996,7 +1029,7 @@ handle GetSpriteByID(id ID, Window* Window, Engine* Engine)
         snprintf(Error.Description,STRING_BUFFER_SIZE,"Textures, TextureReferences, Sprites, or SpriteReferences are NULL.");
         ThrowWarning(&Error,Engine);
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetSpriteByProperty(void* MemberValue, size_t MemberOffset, size_t MemberSize, Window* Window, Engine* Engine)
@@ -1015,7 +1048,7 @@ handle GetSpriteByProperty(void* MemberValue, size_t MemberOffset, size_t Member
         snprintf(Error.Description,STRING_BUFFER_SIZE,"Textures, TextureReferences, Sprites, or SpriteReferences are NULL.");
         ThrowWarning(&Error,Engine);
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetActorByName(char* Name, Engine* Engine)
@@ -1026,7 +1059,7 @@ handle GetActorByName(char* Name, Engine* Engine)
         memcpy(RealName,Name,strlen(Name));
         return(GetObjectByProperty(RealName,offsetof(struct Actor,Name),OBJECT_NAME_SIZE,&Engine->Actors));
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetActorByID(id ID, Engine* Engine)
@@ -1035,7 +1068,7 @@ handle GetActorByID(id ID, Engine* Engine)
     {
         return(GetObjectByProperty(&ID,offsetof(struct Actor,ID),sizeof(id),&Engine->Actors));
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetActorByProperty(void* MemberValue, size_t MemberOffset, size_t MemberSize, Engine* Engine)
@@ -1044,7 +1077,7 @@ handle GetActorByProperty(void* MemberValue, size_t MemberOffset, size_t MemberS
     {
         return(GetObjectByProperty(MemberValue,MemberOffset,MemberSize,&Engine->Actors));
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetTimerByName(char* Name, Engine* Engine)
@@ -1055,7 +1088,7 @@ handle GetTimerByName(char* Name, Engine* Engine)
         memcpy(RealName,Name,strlen(Name));
         return(GetObjectByProperty(RealName,offsetof(struct Timer,Name),OBJECT_NAME_SIZE,&Engine->Clock.Timers));
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetTimerByID(id ID, Engine* Engine)
@@ -1064,7 +1097,7 @@ handle GetTimerByID(id ID, Engine* Engine)
     {
         return(GetObjectByProperty(&ID,offsetof(struct Timer,ID),sizeof(id),&Engine->Clock.Timers));
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }
 
 handle GetTimerByProperty(void* MemberValue, size_t MemberOffset, size_t MemberSize, Engine* Engine)
@@ -1073,5 +1106,5 @@ handle GetTimerByProperty(void* MemberValue, size_t MemberOffset, size_t MemberS
     {
         return(GetObjectByProperty(MemberValue,MemberOffset,MemberSize,&Engine->Clock.Timers));
     }
-    return(SENTINEL_OBJECT);
+    return(SENTINEL_HANDLE);
 }

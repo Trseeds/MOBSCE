@@ -14,7 +14,7 @@ handle CreateMWindow(char* WindowTitle, char* WindowIconPath, Vector2 Dimensions
             snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,WindowTitle,WindowIconPath,&Dimensions,&Position,WindowFlags,RendererFlags,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"CreateObject failed and returned 0x%p",NW);
             ThrowWarning(&Error,Engine);
-            return(SENTINEL_OBJECT);
+            return(SENTINEL_HANDLE);
         }
         NW->Window = SDL_CreateWindow(WindowTitle,Position.X,Position.Y,Dimensions.X,Dimensions.Y,WindowFlags);
         if(!NW->Window)
@@ -25,7 +25,7 @@ handle CreateMWindow(char* WindowTitle, char* WindowIconPath, Vector2 Dimensions
             snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_CreateWindow failed and returned 0x%p",NW->Window);
             ThrowWarning(&Error,Engine);
             //kill window
-            return(SENTINEL_OBJECT);
+            return(SENTINEL_HANDLE);
         }
         //REPLACE -1 WITH DRIVER LISTING SYSTEM!
         NW->Renderer = SDL_CreateRenderer(NW->Window,-1,RendererFlags);
@@ -37,7 +37,7 @@ handle CreateMWindow(char* WindowTitle, char* WindowIconPath, Vector2 Dimensions
             snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_CreateRenderer failed and returned 0x%p",NW->Renderer);
             ThrowWarning(&Error,Engine);
             //kill window and window
-            return(SENTINEL_OBJECT);
+            return(SENTINEL_HANDLE);
         }
 
         SDL_Surface* Icon = IMG_Load(WindowIconPath);
@@ -131,11 +131,11 @@ int8 DrawSprite(Sprite* Sprite, Engine* Engine)
             return(WARNING_INVALID_PARAMETER);
         }
 
-        if(Sprite->TextureReference == SENTINEL_OBJECT || Sprite->TextureID == SENTINEL_ID)
+        if(Sprite->TextureReference == SENTINEL_HANDLE || Sprite->TextureID == SENTINEL_ID)
         {
             //error
         }
-        if(Sprite->WindowReference == SENTINEL_OBJECT || Sprite->WindowID == SENTINEL_ID)
+        if(Sprite->WindowReference == SENTINEL_HANDLE || Sprite->WindowID == SENTINEL_ID)
         {
             //error
         }

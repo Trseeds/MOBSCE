@@ -2,8 +2,8 @@ Compiler = gcc
 IncludeFlags = -I Source -I Libraries/SDL2/include
 LinkerFlags = -lSDL2main -lSDL2 -lSDL2_mixer -lSDL2_image -lm
 DebugFlags = -g3 -O0
-ReleaseFlags = -g0 -O2 -s -flto -std=c11
-TestFlags = -g0 -O0 -std=c11
+ReleaseFlags = -g0 -O2 -s -flto -std=gnu11
+TestFlags = -g0 -O0 -std=gnu11
 SOURCES := $(wildcard Source/*.c)
 GAMESOURCES := $(wildcard Source/Non-Engine/*.c)
 Objects = $(SOURCES:Source/%.c=Binaries/%.o)

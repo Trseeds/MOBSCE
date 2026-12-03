@@ -145,7 +145,7 @@ void ActorFreeFunction(void* ActorPtr)
 // //     Actor* God = NULL;
 // //     CADGOD* GodCD = NULL;
 // //     Sprite* S = NULL;
-// //     if(CD->Header.SpriteReference != SENTINEL_OBJECT)
+// //     if(CD->Header.SpriteReference != SENTINEL_HANDLE)
 // //     {
 // //         if(Engine->SpriteReferences[CD->Header.SpriteReference])
 // //         {
@@ -156,7 +156,7 @@ void ActorFreeFunction(void* ActorPtr)
 // //         }
 // //     }
 
-// //     if(CD->GodReference != SENTINEL_OBJECT)
+// //     if(CD->GodReference != SENTINEL_HANDLE)
 // //     {
 // //         if(Engine->ActorReferences[CD->GodReference]->ID == CD->GodID)
 // //         {
@@ -170,7 +170,7 @@ void ActorFreeFunction(void* ActorPtr)
 // //         {
 // //             S->TextureReference = GodCD->CurrentScene->Textures[TXTR_BG];
 // //             S->TextureID = Engine->TextureReferences[GodCD->CurrentScene->Textures[TXTR_BG]]->ID;
-// //             if(S->TextureReference != SENTINEL_OBJECT)
+// //             if(S->TextureReference != SENTINEL_HANDLE)
 // //             {
 // //                 S->RenderParameters.Texture = Engine->TextureReferences[S->TextureReference]->Texture;
 // //             }
@@ -187,7 +187,7 @@ void ActorFreeFunction(void* ActorPtr)
 // //     Actor* God = NULL;
 // //     CADGOD* GodCD = NULL;
 // //     Sprite* S = NULL;
-// //     if(CD->Header.SpriteReference != SENTINEL_OBJECT)
+// //     if(CD->Header.SpriteReference != SENTINEL_HANDLE)
 // //     {
 // //         if(Engine->SpriteReferences[CD->Header.SpriteReference])
 // //         {
@@ -198,7 +198,7 @@ void ActorFreeFunction(void* ActorPtr)
 // //         }
 // //     }
 
-// //     if(CD->GodReference != SENTINEL_OBJECT)
+// //     if(CD->GodReference != SENTINEL_HANDLE)
 // //     {
 // //         if(Engine->ActorReferences[CD->GodReference]->ID == CD->GodID)
 // //         {
@@ -212,7 +212,7 @@ void ActorFreeFunction(void* ActorPtr)
 // //         {
 // //             S->TextureReference = GodCD->CurrentScene->Textures[TXTR_PLAYER];
 // //             S->TextureID = Engine->TextureReferences[GodCD->CurrentScene->Textures[TXTR_PLAYER]]->ID;
-// //             if(S->TextureReference != SENTINEL_OBJECT)
+// //             if(S->TextureReference != SENTINEL_HANDLE)
 // //             {
 // //                 S->RenderParameters.Texture = Engine->TextureReferences[S->TextureReference]->Texture;
 // //             }
@@ -251,7 +251,7 @@ void ActorFreeFunction(void* ActorPtr)
 // //     ActorScreenWrap(Monster->ReferenceIndex,Engine);
 // //     ApplyPhysics(Monster->ReferenceIndex,Engine);
 
-// //     if(CD->Header.SpriteReference != SENTINEL_OBJECT)
+// //     if(CD->Header.SpriteReference != SENTINEL_HANDLE)
 // //     {
 // //         if(Engine->SpriteReferences[CD->Header.SpriteReference])
 // //         {
@@ -262,7 +262,7 @@ void ActorFreeFunction(void* ActorPtr)
 // //         }
 // //     }
 
-// //     if(CD->GodReference != SENTINEL_OBJECT)
+// //     if(CD->GodReference != SENTINEL_HANDLE)
 // //     {
 // //         if(Engine->ActorReferences[CD->GodReference]->ID == CD->GodID)
 // //         {
@@ -276,7 +276,7 @@ void ActorFreeFunction(void* ActorPtr)
 // //         {
 // //             S->TextureReference = GodCD->CurrentScene->Textures[TXTR_MONSTER];
 // //             S->TextureID = Engine->TextureReferences[GodCD->CurrentScene->Textures[TXTR_MONSTER]]->ID;
-// //             if(S->TextureReference != SENTINEL_OBJECT)
+// //             if(S->TextureReference != SENTINEL_HANDLE)
 // //             {
 // //                 S->RenderParameters.Texture = Engine->TextureReferences[S->TextureReference]->Texture;
 // //             }
@@ -285,7 +285,7 @@ void ActorFreeFunction(void* ActorPtr)
 
 // //     if(!(Engine->Clock.TotalTicks % 5))
 // //     {   
-// //         if(CD->TargetReferenceIndex != SENTINEL_OBJECT)
+// //         if(CD->TargetReferenceIndex != SENTINEL_HANDLE)
 // //         {
 // //             Target = Engine->ActorReferences[CD->TargetReferenceIndex];
 // //         }
@@ -303,7 +303,7 @@ void ActorFreeFunction(void* ActorPtr)
 // //             {
 // //                 *(&CD->TargetPosition) = (FVector2){GetRandomNumber(0,Engine->Video.LogicalDimensions.X),GetRandomNumber(0,Engine->Video.LogicalDimensions.Y)};
 // //                 uint32 AR = GetActorByName("Player",Engine);
-// //                 if(AR != SENTINEL_OBJECT)
+// //                 if(AR != SENTINEL_HANDLE)
 // //                 {
 // //                     CD->TargetReferenceIndex = AR;
 // //                     CD->TargetID = Engine->ActorReferences[AR]->ID;
@@ -369,7 +369,7 @@ void ActorFreeFunction(void* ActorPtr)
 // //     };
 // //     uint32 AR = CreateActor("Background",AP,AD,AV,CAD,&BackgroundRoutine,Engine);
 // //     Actor* A;
-// //     if(AR != SENTINEL_OBJECT)
+// //     if(AR != SENTINEL_HANDLE)
 // //     {
 // //         A = Engine->ActorReferences[AR];
 // //     }
@@ -398,7 +398,7 @@ void ActorFreeFunction(void* ActorPtr)
 // //     };
 // //     uint32 AR = CreateActor("Player",AP,AD,AV,CAD,&PlayerRoutine,Engine);
 // //     Actor* A;
-// //     if(AR != SENTINEL_OBJECT)
+// //     if(AR != SENTINEL_HANDLE)
 // //     {
 // //         A = Engine->ActorReferences[AR];
 // //     }
@@ -431,13 +431,13 @@ void ActorFreeFunction(void* ActorPtr)
 // //         (CADPhysics){(FVector2){0.00,0.00},1.50,0.99,0.75},
 // //         GodRef,
 // //         Engine->ActorReferences[GodRef]->ID,
-// //         SENTINEL_OBJECT,
+// //         SENTINEL_HANDLE,
 // //         0,
 // //         (FVector2){0.00,0.00}
 // //     };
 // //     uint32 AR = CreateActor("Monster",AP,AD,AV,CAD,&MonsterRoutine,Engine);
 // //     Actor* A;
-// //     if(AR != SENTINEL_OBJECT)
+// //     if(AR != SENTINEL_HANDLE)
 // //     {
 // //         A = Engine->ActorReferences[AR];
 // //     }
@@ -453,7 +453,7 @@ void ActorFreeFunction(void* ActorPtr)
 // //     *CSDD = (CSD){A->ReferenceIndex,A->ID};
 // //     uint32 ST = ((CADGOD*)(Engine->ActorReferences[GodRef]->CustomData))->CurrentScene->Textures[TXTR_MONSTER];
 // //     uint32 SR = CreateSprite("Monster",SP,SO,SD,ST,CSDD,A,AlignSpriteToActor,Engine);
-// //     if(SR != SENTINEL_OBJECT)
+// //     if(SR != SENTINEL_HANDLE)
 // //     {
 // //         Sprite* S = Engine->SpriteReferences[SR];
 // //         S->RenderParameters.Tint = (Vector3){GetRandomNumber(0,255),GetRandomNumber(0,255),GetRandomNumber(0,255)};
@@ -466,7 +466,7 @@ void ActorFreeFunction(void* ActorPtr)
 // // void KillMonsterGame(uint32 GodRef, Engine* Engine)
 // // {
 // //     uint32 AR = GetActorByName("Monster",Engine);
-// //     if(AR != SENTINEL_OBJECT)
+// //     if(AR != SENTINEL_HANDLE)
 // //     {
 // //         Actor* A = Engine->ActorReferences[AR];
 // //         Sprite* S = Engine->SpriteReferences[(((CADMonster*)(A->CustomData))->Header.SpriteReference)];
@@ -1079,7 +1079,26 @@ int main(int argc, char* argv[])
             Engine = InitEngine(ERROR_SHOW_ALL,WARNING_SHOW_ALL,true,true);
             InitGame(Engine);
         }
+        if(Engine->Input.KeysDown[K_S])
+        {
+            for(int i = 0; i < 101; i++)
+            {
+                CreateActor("Blank",NULL,NULL,Engine);
+            }
+        }
+        if(Engine->Input.KeysDown[K_K])
+        {
+            for(int i = 0; i < 101; i++)
+            {
+                handle A = GetActorByName("Blank",Engine);
+                if(A != SENTINEL_HANDLE)
+                {
+                    DestroyActor(GetActor(A,Engine),Engine);
+                }
+            }
+        }
         RunEngine(Engine);
+        printf("Used Actors: %d, Used References: %d, Allocated Actors: %d, Allocated References: %d                                       \r",Engine->Actors.UsedElements,Engine->ActorReferences.UsedElements,Engine->Actors.AllocatedElements,Engine->ActorReferences.AllocatedElements);
         RenderMWindow(GetMWindow(0,Engine),Engine);
     }
     return(0);

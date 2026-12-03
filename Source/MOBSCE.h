@@ -25,8 +25,8 @@ typedef struct Engine Engine;
 
 #define MOBSCE_VERSION_RELEASE 0
 #define MOBSCE_VERSION_FEATURE 32
-#define MOBSCE_VERSION_PATCH 0
-#define MOBSCE_VERSION "0.32.0"
+#define MOBSCE_VERSION_PATCH 1
+#define MOBSCE_VERSION "0.32.1"
 
 enum Warnings {
 	WARNING_SDL_FAILURE = 21,
@@ -52,7 +52,7 @@ enum Errors {
 #define WARNING_DISABLE 0
 
 #define RETURN_SUCCESS 0
-#define SENTINEL_OBJECT (handle)UNSIGNED_TYPE_MAX_VAL
+#define SENTINEL_HANDLE (handle)UNSIGNED_TYPE_MAX_VAL
 #define SENTINEL_ID 0
 
 #define EVENT_QUEUE_SIZE 512

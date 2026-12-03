@@ -35,6 +35,7 @@ int QSCompactObjectPool(const void* X, const void* Y);
 int QSSortSpritesByZ(const void* X, const void* Y);
 bool PoolMustExpand(Pool* Pool);
 bool PoolCanBeShrunk(Pool* Pool);
+bool ReferencePoolCanBeShrunk(Pool* Pool);
 void* FindOpenResourceSpace(Pool* Pool);
 sysuint FindOpenReferenceSpace(Pool* Pool);
 void RebuildReferences(Pool* Objects, Pool* References);
