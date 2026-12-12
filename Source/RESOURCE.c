@@ -418,10 +418,10 @@ handle CreateMusic(char* File, char* OName, Engine* Engine)
     return(SENTINEL_HANDLE);
 }
 
-handle CreateTexture(char* File, char* OName, Window* Window, Engine* Engine)
+handle CreateTexture(char* File, char* OName, bool IsPaletted, uint8 NumberOfPalettes, Palette* Palettes, Window* Window, Engine* Engine)
 {
     const char Name[] = "CreateTexture";
-    const char Parameters[] = "(char* File: 0x%p, char* Name: 0x%p, Window* Window: 0x%p, Engine* Engine: 0x%p)";
+    const char Parameters[] = "(char* File: \"0x%s\", char* OName: \"0x%s\", bool IsPaletted: %d, uint8 NumberOfPalettes: %d, Palette* Palettes: 0x%p, Window* Window: 0x%p, Engine* Engine: 0x%p)";
     if(Engine)
     {
         if(!Window)
@@ -437,7 +437,7 @@ handle CreateTexture(char* File, char* OName, Window* Window, Engine* Engine)
         {
             Error Error = {WARNING_INVALID_PARAMETER,"\0","Window renderer is invalid.","\0","\0"};
             snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,Window,Engine);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,IsPaletted,NumberOfPalettes,Palettes,Window,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"Renderer is NULL.");
             ThrowWarning(&Error,Engine);
             return(SENTINEL_HANDLE);
@@ -447,26 +447,82 @@ handle CreateTexture(char* File, char* OName, Window* Window, Engine* Engine)
         {
             Error Error = {WARNING_SDL_FAILURE,"\0","Could not create surface.","\0","\0"};
             snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,Window,Engine);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,IsPaletted,NumberOfPalettes,Palettes,Window,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"IMG_Load failed and returned 0x%p.",S);
             ThrowWarning(&Error,Engine);
             return(SENTINEL_HANDLE);
         }
         SDL_Texture* TextureT = SDL_CreateTextureFromSurface(Window->Renderer,S);
-        SDL_FreeSurface(S);
         if(!TextureT)
         {
             Error Error = {WARNING_SDL_FAILURE,"\0","Could not create texture.","\0","\0"};
             snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
-            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,Window,Engine);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,IsPaletted,NumberOfPalettes,Palettes,Window,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_CreateTextureFromSurface failed and returned 0x%p.",TextureT);
             ThrowWarning(&Error,Engine);
             return(SENTINEL_HANDLE);
         }
+        SDL_SetTextureBlendMode(TextureT, SDL_BLENDMODE_BLEND);
 
         Texture* T = CreateObject(&Window->Textures,&Window->TextureReferences,Engine);
         T->Texture = TextureT;
-        strncpy(T->Name,Name,OBJECT_NAME_SIZE);
+
+        if(IsPaletted)
+        {
+            if(NumberOfPalettes > 0)
+            {
+                if(Palettes != NULL)
+                {
+                    T->IsPaletted = IsPaletted;
+                    T->NumberOfPalettes = NumberOfPalettes;
+                    for(int i = 0; i < NumberOfPalettes; i++)
+                    {
+                        int ResultP = SDL_SetPaletteColors(S->format->palette,(SDL_Color*)Palettes[i].Colors,0,Palettes[i].NumberOfColors);
+                        if(ResultP < 0)
+                        {
+                            Error Error = {WARNING_SDL_FAILURE,"\0","Failed to set surface palette.","\0","\0"};
+                            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+                            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,IsPaletted,NumberOfPalettes,Palettes,Window,Engine);
+                            snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_SetPaletteColors returned %d.",ResultP);
+                            ThrowWarning(&Error,Engine);
+                        }
+                        SDL_Texture* Variant = SDL_CreateTextureFromSurface(Window->Renderer,S);
+                        if(!Variant)
+                        {
+                            Error Error = {WARNING_SDL_FAILURE,"\0","Could not create texture variant.","\0","\0"};
+                            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+                            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,IsPaletted,NumberOfPalettes,Palettes,Window,Engine);
+                            snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_CreateTextureFromSurface failed and returned 0x%p.",Variant);
+                            ThrowWarning(&Error,Engine);
+                            return(SENTINEL_HANDLE);
+                        }
+                        SDL_SetTextureBlendMode(Variant, SDL_BLENDMODE_BLEND);
+                        T->TextureVariants[i] = Variant;
+                    }
+                }
+                else
+                {
+                    Error Error = {WARNING_INVALID_PARAMETER,"\0","Texture is paletted but has no palettes.","\0","\0"};
+                    snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+                    snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,IsPaletted,NumberOfPalettes,Palettes,Window,Engine);
+                    snprintf(Error.Description,STRING_BUFFER_SIZE,"Palettes is NULL.");
+                    ThrowWarning(&Error,Engine);
+                }
+
+            }
+            else
+            {
+                Error Error = {WARNING_INVALID_PARAMETER,"\0","Texture is paletted but has no palettes.","\0","\0"};
+                snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+                snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,File,OName,IsPaletted,NumberOfPalettes,Palettes,Window,Engine);
+                snprintf(Error.Description,STRING_BUFFER_SIZE,"You must have at least one palette for paletting.");
+                ThrowWarning(&Error,Engine);
+            }
+        }
+
+        
+        SDL_FreeSurface(S);
+        strncpy(T->Name,OName,OBJECT_NAME_SIZE);
         T->Name[OBJECT_NAME_SIZE-1] = '\0';
         strncpy(T->File,File,STRING_BUFFER_SIZE);
         T->File[STRING_BUFFER_SIZE-1] = '\0';
@@ -506,10 +562,10 @@ handle CreateSprite(char* OName, Window* Window, Engine* Engine)
         S->WindowReference = Window->ReferenceIndex;
         S->WindowID = Window->ID;
         S->RenderParameters.Visible = true;
-        S->RenderParameters.Angle = 0;
+        S->RenderParameters.Angle = ANGLE_NOCHANGE;
         S->RenderParameters.Flip = FLIP_NONE;
-        S->RenderParameters.Transparency = 100;
-        Vector3 Tint = {TINT_NOCHANGE,TINT_NOCHANGE,TINT_NOCHANGE};
+        S->RenderParameters.Transparency = TRANS_NOCHANGE;
+        Color Tint = {TINT_NOCHANGE,TINT_NOCHANGE,TINT_NOCHANGE};
         S->RenderParameters.Tint = Tint;
 
         Engine->SpriteZResortNeeded = true;

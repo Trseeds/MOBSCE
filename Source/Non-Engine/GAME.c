@@ -1014,6 +1014,7 @@ Sprite* CreateTestSprite(char* Name, Vector2 Dimensions, Vector4 Origin, Vector2
     S->RenderParameters.Dimensions.X = Dimensions.X; S->RenderParameters.Dimensions.Y = Dimensions.Y;
     S->RenderParameters.Origin.X = Origin.X; S->RenderParameters.Origin.Y = Origin.Y; S->RenderParameters.Origin.Z = Origin.Z; S->RenderParameters.Origin.W = Origin.W;
     S->RenderParameters.Position.X = Position.X; S->RenderParameters.Position.Y = Position.Y;
+    S->RenderParameters.Transparency = 255;
     return(S);
 }
 
@@ -1031,13 +1032,13 @@ void InitGame(Engine* Engine)
     int YS = 480;
     char Buffer[STRING_BUFFER_SIZE];
     Window* W1 = CreateTestWindow("MOBSCE Test | Upper Left",100,100,XS,YS,Engine);
-    Texture* T1 = GetTexture(CreateTexture(GetAssetPath("Assets/Images/Backgrounds/SuperEvilBG.png",Buffer,Engine),"Background",W1,Engine),W1,Engine);
+    Texture* T1 = GetTexture(CreateTexture(GetAssetPath("Assets/Images/Backgrounds/SuperEvilBG.png",Buffer,Engine),"Background",false,0,NULL,W1,Engine),W1,Engine);
     CreateTestSprite("BG Upper Left",(Vector2){XS,YS},(Vector4){0,0,XS,YS},(Vector2){0,0},W1,T1,Engine);
 
     CADTest* CAD = calloc(1,sizeof(CADTest));
 
     Sprite* UL = GetSprite(CreateSprite("Player",W1,Engine),W1,Engine);
-    Texture* ULT = GetTexture(CreateTexture(GetAssetPath("Assets/Images/Sprites/Player.png",Buffer,Engine),"Player",W1,Engine),W1,Engine);
+    Texture* ULT = GetTexture(CreateTexture(GetAssetPath("Assets/Images/Sprites/Player.png",Buffer,Engine),"Player",false,0,NULL,W1,Engine),W1,Engine);
     UL->RenderParameters.Dimensions.X = 16; UL->RenderParameters.Dimensions.Y = 16;
     UL->RenderParameters.Origin.X = 0; UL->RenderParameters.Origin.Y = 0; UL->RenderParameters.Origin.Z = 16; UL->RenderParameters.Origin.W = 16;
     UL->RenderParameters.Position.Z = 1;
@@ -1049,6 +1050,8 @@ void InitGame(Engine* Engine)
     CAD->Physics.Friction = 0.90;
     CAD->Physics.MoveSpeed = 0.5;
     Actor* A = GetActor(CreateActor("Player",&PlayerRoutine,CAD,Engine),Engine);
+
+    CreateTimer("Timer",TMR_T_LOOP,TMR_UT_FRAMES,60,Engine);
 }
 
 int main(int argc, char* argv[])
@@ -1098,7 +1101,8 @@ int main(int argc, char* argv[])
             }
         }
         RunEngine(Engine);
-        printf("Used Actors: %d, Used References: %d, Allocated Actors: %d, Allocated References: %d                                       \r",Engine->Actors.UsedElements,Engine->ActorReferences.UsedElements,Engine->Actors.AllocatedElements,Engine->ActorReferences.AllocatedElements);
+        Timer* T = GetTimer(GetTimerByName("Timer",Engine),Engine);
+        printf("Used Actors: %d, Used References: %d, Allocated Actors: %d, Allocated References: %d, Timer: %d\r",Engine->Actors.UsedElements,Engine->ActorReferences.UsedElements,Engine->Actors.AllocatedElements,Engine->ActorReferences.AllocatedElements,T->Counter);
         RenderMWindow(GetMWindow(0,Engine),Engine);
     }
     return(0);

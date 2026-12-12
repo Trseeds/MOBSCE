@@ -12,3 +12,13 @@ Free Functions are important!
     Though it is unlikely to happen, these free functions may recieve an invalid object. It is better to check than to crash.
     There is only allowed to be one method of these names and types, so it must be robust in handling all possible states of objects.
     Do not try to free the object itself. This will certainly result in a crash or at the very least memory corruption.
+
+Palettized Textures need palettized images.
+    If you pass in a standard 16, 24, 32-bit image file, palettized textures will not work correctly.
+    You MUST pass in a proper indexed image file. Paintdotnet, for example, allows you to easily create indexed images with the save menu by
+    selecting a 'bit depth' less than 16-bits.
+
+Palettized Textures eat memory.
+    It is worth noting that the implementation of palettized textures does not involve and render-time math, but rather involves pre-rendering
+    each palette provided onto its own copy of the original texture. This results in n+1 textures being loaded at any given time. (The +1 is
+    reserved for the original texture as a fallback.)

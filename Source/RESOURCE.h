@@ -48,7 +48,7 @@ int8 CleanupPool(Pool* Pool, Engine* Engine);
 void* CreateObject(Pool* Objects, Pool* References, Engine* Engine);
 handle CreateSound(char* File, char* OName, Engine* Engine);
 handle CreateMusic(char* File, char* OName, Engine* Engine);
-handle CreateTexture(char* File, char* OName, Window* Window, Engine* Engine);
+handle CreateTexture(char* File, char* OName, bool IsPaletted, uint8 NumberOfPalettes, Palette* Palettes, Window* Window, Engine* Engine);
 handle CreateSprite(char* OName, Window* Window, Engine* Engine);
 handle CreateActor(char* OName, void (*Routine)(struct Actor*, Engine*), void* CustomData, Engine* Engine);
 handle CreateTimer(char* OName, uint8 TimerType, uint8 UnitType, uint64 StopAt, Engine* Engine);

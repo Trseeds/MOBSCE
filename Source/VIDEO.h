@@ -7,11 +7,16 @@
 #include "RESOURCE.h"
 
 #define TINT_NOCHANGE 255
+#define TRANS_NOCHANGE 255
+#define ANGLE_NOCHANGE 0
+#define MAX_PALS 255
+#define MAX_PAL_COLORS 255
 
 enum SpriteFlip {
 	FLIP_H = SDL_FLIP_HORIZONTAL,
 	FLIP_V = SDL_FLIP_VERTICAL,
-	FLIP_NONE = SDL_FLIP_NONE
+	FLIP_NONE = SDL_FLIP_NONE,
+	FLIP_BOTH = FLIP_H | FLIP_V
 };
 
 typedef struct Video {

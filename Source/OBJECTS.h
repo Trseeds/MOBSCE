@@ -6,6 +6,7 @@
 #include "BUTTONS.h"
 #include "RESOURCE.h"
 #include "INPUT.h"
+#include "VIDEO.h"
 
 #define OBJECT_NAME_SIZE 128
 
@@ -54,7 +55,8 @@ typedef struct SpriteRenderParameters {
 	uint8 Transparency;
 	double Angle;
 	uint8 Flip;
-	Vector3 Tint;
+	Color Tint;
+	uint8 PaletteIndex;
 	bool Visible;
 } SpriteRenderParameters;
 
@@ -106,9 +108,10 @@ typedef struct Texture {
 	handle ReferenceIndex;
 	char Name[OBJECT_NAME_SIZE];
 
-	SDL_Texture* Texture;
-	handle RendererIndex;
-	id RendererID;
+	bool IsPaletted;
+	uint8 NumberOfPalettes;
+	SDL_Texture* Texture; //non paletted
+	SDL_Texture* TextureVariants[MAX_PALS]; //pre-rendered paletted
 	char File[STRING_BUFFER_SIZE];
 } Texture;
 

@@ -18,7 +18,8 @@ typedef struct Clock {
 
 enum TimerType {
 	TMR_T_COUNT_TO,
-	TMR_T_WAIT_UNTIL
+	TMR_T_WAIT_UNTIL,
+	TMR_T_LOOP
 };
 
 enum TimerUnitType {

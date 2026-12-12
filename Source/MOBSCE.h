@@ -24,9 +24,9 @@ typedef struct Engine Engine;
 #include "CLOCK.h"
 
 #define MOBSCE_VERSION_RELEASE 0
-#define MOBSCE_VERSION_FEATURE 32
-#define MOBSCE_VERSION_PATCH 1
-#define MOBSCE_VERSION "0.32.1"
+#define MOBSCE_VERSION_FEATURE 33
+#define MOBSCE_VERSION_PATCH 0
+#define MOBSCE_VERSION "0.33.0"
 
 enum Warnings {
 	WARNING_SDL_FAILURE = 21,

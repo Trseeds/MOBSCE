@@ -24,7 +24,7 @@ handle CreateMWindow(char* WindowTitle, char* WindowIconPath, Vector2 Dimensions
             snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,WindowTitle,WindowIconPath,&Dimensions,&Position,WindowFlags,RendererFlags,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_CreateWindow failed and returned 0x%p",NW->Window);
             ThrowWarning(&Error,Engine);
-            //kill window
+            DestroyMWindow(NW,Engine);
             return(SENTINEL_HANDLE);
         }
         //REPLACE -1 WITH DRIVER LISTING SYSTEM!
@@ -36,7 +36,7 @@ handle CreateMWindow(char* WindowTitle, char* WindowIconPath, Vector2 Dimensions
             snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,WindowTitle,WindowIconPath,&Dimensions,&Position,WindowFlags,RendererFlags,Engine);
             snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_CreateRenderer failed and returned 0x%p",NW->Renderer);
             ThrowWarning(&Error,Engine);
-            //kill window and window
+            DestroyMWindow(NW,Engine);
             return(SENTINEL_HANDLE);
         }
 
@@ -156,9 +156,33 @@ int8 DrawSprite(Sprite* Sprite, Engine* Engine)
         }
 
         SpriteRenderParameters* RP = &Sprite->RenderParameters;
+        SDL_Texture* SDLT;
+        if(ST->IsPaletted)
+        {
+            if(RP->PaletteIndex >= ST->NumberOfPalettes)
+            {
+                Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid palette.","\0","\0"};
+                snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+                snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Sprite,Engine);
+                snprintf(Error.Description,STRING_BUFFER_SIZE,"Palette %d is out of bounds.",RP->PaletteIndex);
+                ThrowWarning(&Error,Engine);
+                SDLT = ST->Texture;
+                RP->Texture = ST->Texture;
+            }
+            else
+            {
+                SDLT = ST->TextureVariants[RP->PaletteIndex];
+                RP->Texture = ST->TextureVariants[RP->PaletteIndex];
+            }
+        }
+        else
+        {
+            SDLT = ST->Texture;
+            RP->Texture = ST->Texture;
+        }
+
         SDL_Rect Source;
         SDL_Rect Destination;
-        RP->Texture = ST->Texture;
         Source.x = RP->Origin.X;
         Source.y = RP->Origin.Y;
         Source.w = RP->Origin.Z;
@@ -168,12 +192,11 @@ int8 DrawSprite(Sprite* Sprite, Engine* Engine)
         Destination.w = RP->Dimensions.X;
         Destination.h = RP->Dimensions.Y;
         
-        Uint8 RealAlpha = LinearMap(RP->Transparency,0,100,0,255);
-        int ResultA = SDL_SetTextureAlphaMod(RP->Texture,RealAlpha);
-        int ResultC = SDL_SetTextureColorMod(RP->Texture,RP->Tint.X,RP->Tint.Y,RP->Tint.Z);
+        int ResultA = SDL_SetTextureAlphaMod(SDLT,RP->Transparency);
+        int ResultC = SDL_SetTextureColorMod(SDLT,RP->Tint.R,RP->Tint.G,RP->Tint.B);
 
         int ResultR = SDL_RenderCopyEx(
-            SR,RP->Texture,
+            SR,SDLT,
             &Source,
             &Destination,
             RP->Angle,
@@ -218,7 +241,7 @@ int8 RenderMWindow(Window* Window, Engine* Engine)
                 ThrowWarning(&Error,Engine);
                 return(WARNING_INVALID_PARAMETER);
             }
-            if(!Window->FixedRendererDimensions)
+            if(Window->FixedRendererDimensions == false)
             {
                 int* w = &Window->Dimensions.X;
                 int* h = &Window->Dimensions.Y;

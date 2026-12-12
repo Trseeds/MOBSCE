@@ -83,6 +83,21 @@ int8 TickTimers(Engine* Engine) //i've {created {a {monster}}}
                         }
                     }
 
+                    if(CT->TimerType == TMR_T_LOOP)
+                    {
+                        if(CT->UnitType == TMR_UT_FRAMES)
+                        {
+                            if(CT->Counter >= CT->StopAt)
+                            {
+                                CT->Counter = 0;
+                            }
+                            else
+                            {
+                                CT->Counter++;
+                            }
+                        }
+                    }
+
                     if(CT->TimerType == TMR_T_WAIT_UNTIL)
                     {
                         if(CT->UnitType == TMR_UT_FRAMES)
