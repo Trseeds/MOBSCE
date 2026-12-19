@@ -321,7 +321,7 @@ int8 CleanupPool(Pool* Pool, Engine* Engine)
                 }
             }
             sysuint PoolSize = Pool->ElementSize*Pool->AllocatedElements;
-            OSMemoryFree(Pool,PoolSize);
+            OSMemoryFree(Pool->BasePointer,PoolSize);
             return(RETURN_SUCCESS);
         }
         Error Error = {ERROR_INVALID_PARAMETER,"\0","Invalid pool!","\0","\0"};
