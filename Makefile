@@ -1,39 +1,42 @@
 Compiler = gcc
-IncludeFlags = -I Source -I Libraries/SDL2/include
-LinkerFlags = -L Libraries/SDL2/lib/x64 -lSDL2main -lSDL2 -lSDL2_mixer -lSDL2_image
-DebugFlags = -g3 -O0
-ReleaseFlags = -g3 -O2 -s -flto -std=c11 -mwindows
-TestFlags = -g0 -O0 -std=c11
-SOURCES := $(wildcard Source/*.c)
-GAMESOURCES := $(wildcard Source/Non-Engine/*.c)
-Objects = $(SOURCES:Source/%.c=Binaries/%.o)
-GameObjects = $(GAMESOURCES:Source/Non-Engine/%.c=Binaries/Non-Engine/%.o)
-ObjectsDebug = $(SOURCES:Source/%.c=Binaries/%D.o)
-GameObjectsDebug = $(GAMESOURCES:Source/Non-Engine/%.c=Binaries/Non-Engine/%D.o)
-Target = Binaries/GAME
+Archiver = ar
 
-all: Test
+DependencyDir = Dependencies
+SDL2 ?= $(DependencyDir)/SDL2
+SDL2_image ?= $(DependencyDir)/SDL2_image
+SDL2_mixer ?= $(DependencyDir)/SDL2_mixer
+
+IncludeFlags = 	-I$(SDL2)/Include \
+               	-I$(SDL2_image)/Include \
+               	-I$(SDL2_mixer)/Include \
+				-I Include
+CompilerFlags = -g3 -O2 -std=c11
+
+Sources := $(wildcard Source/*.c)
+Objects := $(patsubst Source/%.c,Binaries/%.o,$(Sources))
+
+LibPath = Binaries/libMOBSCE.a
+
+ifeq ($(OS),Windows_NT)
+    makebin = if not exist Binaries mkdir Binaries
+else
+    makebin = mkdir -p Binaries
+endif
+
+ifeq ($(OS),Windows_NT)
+	delbin = rmdir /s /q Binaries
+else
+	delbin = rm -rf Binaries
+endif
+
+all: $(LibPath)
+
+$(LibPath): $(Objects)
+	$(Archiver) rcs $@ $^
 
 Binaries/%.o: Source/%.c
-	$(Compiler) $(TestFlags) $(IncludeFlags) -c $< -o $@
+	$(makebin)
+	$(Compiler) $(IncludeFlags) $(CompilerFlags) -c $< -o $@
 
-Binaries/%D.o: Source/%.c
-	$(Compiler) $(DebugFlags) $(IncludeFlags) -c $< -o $@
-
-Binaries/Non-Engine/%.o: Source/Non-Engine/%.c
-	$(Compiler) $(TestFlags) $(IncludeFlags) -c $< -o $@
-
-Binaries/Non-Engine/%D.o: Source/Non-Engine/%.c
-	$(Compiler) $(DebugFlags) $(IncludeFlags) -c $< -o $@
-
-Test: $(Objects) $(GameObjects)
-	$(Compiler) $(TestFlags) $(Objects) $(GameObjects) $(LinkerFlags) -o $(Target)
-
-Debug: $(ObjectsDebug) $(GameObjectsDebug)
-	$(Compiler) $(DebugFlags) $(ObjectsDebug) $(GameObjectsDebug) $(LinkerFlags) -o $(Target)
-
-Release: $(Objects) $(GameObjects)
-	$(Compiler) $(ReleaseFlags) $(Objects) $(GameObjects) $(LinkerFlags) -o $(Target)
-
-Library: $(Objects)
-	ar rcs Binaries/libMOBSCE.a $(Objects)
+clean:
+	$(delbin)

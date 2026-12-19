@@ -1,5 +1,0 @@
-MOBSCE Planned Updates:
-
-Feature - Text Objects.
-Implementation - SDL_TTF.
-API Impact - Optional.

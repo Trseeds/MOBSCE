@@ -6,9 +6,8 @@ SDL2
 C
 Engine
 
-An engine that largely exists to abstract SDL.
-Hosts its own object system that can have custom code
-and data grafted onto it.
+A game/generic engine that aims to be relatively light and portable.
+Requires SDL2 and some satellites.
 
 GAME.c is placeholder code, and probably a decent reference on 
 how things work while I put off writing documentation.
