@@ -117,7 +117,7 @@ typedef struct Color {
 	uint8 A;
 } Color;
 
-#define MAX_PAL_COLORS 255
+#define MAX_PAL_COLORS (uint8)UNSIGNED_TYPE_MAX_VAL
 typedef struct Palette {
 	uint8 NumberOfColors;
 	Color Colors[MAX_PAL_COLORS]; //happy now?

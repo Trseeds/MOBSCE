@@ -54,7 +54,7 @@ handle CreateMWindow(char* WindowTitle, char* WindowIconPath, Vector2 Dimensions
             SDL_SetWindowIcon(NW->Window,Icon);
         }
         SDL_FreeSurface(Icon);
-        //REPLACE NEAREST WITH CONFIGURATION!!
+        //don't
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY,"nearest");
 
         SDL_GetRendererOutputSize(NW->Renderer,&NW->RendererDimensions.X,&NW->RendererDimensions.Y);

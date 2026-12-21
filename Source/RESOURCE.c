@@ -1,39 +1,76 @@
 #include "MOBSCE.h"
+#if !USE_HEAP
+    #ifdef _WIN32
+        #include <windows.h>
+        void* OSMemoryAllocate(size_t Size)
+        {
+            if(Size == 0)
+            {
+                return(NULL);
+            }
+            return(VirtualAlloc(NULL,Size,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));
+        }
+        void OSMemoryFree(void* Pointer, size_t Size)
+        {
+            if(Size == 0 || Pointer == NULL)
+            {
+                return;
+            }
+            VirtualFree(Pointer,0,MEM_RELEASE);
+        }
+    #elif defined(__unix__) || defined(__APPLE__)
+        #include <sys/mman.h>
+        #if defined(MAP_ANONYMOUS)
+            #define OS_MAP_ANON MAP_ANONYMOUS
+        #elif defined(MAP_ANON)
+            #define OS_MAP_ANON MAP_ANON
+        #else
+            #error "Unable to configure anonymous memory mapping. Switch to heap based allocation with USE_HEAP in MOBSCE.h."
+        #endif
+        void* OSMemoryAllocate(size_t Size)
+        {
+            if(Size == 0)
+            {
+                return(NULL);
+            }
+            void* Pointer = mmap(NULL,Size,PROT_READ|PROT_WRITE,MAP_PRIVATE|OS_MAP_ANON,-1,0);
+            if(Pointer == MAP_FAILED)
+            {
+                return(NULL);
+            }
+            return(Pointer);
+        }
+        void OSMemoryFree(void* Pointer, size_t Size)
+        {
+            if(Size == 0 || Pointer == NULL)
+            {
+                return;
+            }
+            munmap(Pointer,Size);
+        }
+    #else
+        #error "Unknown operating system! Unable to configure memory allocation. Switch to heap based allocation with USE_HEAP in MOBSCE.h."
+    #endif
+#else  
+        void* OSMemoryAllocate(size_t Size)
+        {
+            if(Size == 0)
+            {
+                return(NULL);
+            }
+            return(calloc(1,Size));
+        }
 
-#ifdef _WIN32
-    #include <windows.h>
-    void* OSMemoryAllocate(size_t Size)
-    {
-        void* Pointer = VirtualAlloc(NULL,Size,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
-        if(Pointer)
+        void OSMemoryFree(void* Pointer, size_t Size)
         {
-            memset(Pointer,0,Size);
+            if(Size == 0 || Pointer == NULL)
+            {
+                return;
+            }
+            free(Pointer);
         }
-        return(Pointer);
-    }
-    void OSMemoryFree(void* Pointer, size_t Size)
-    {
-        //memset(Pointer,0,Size);
-        VirtualFree(Pointer,0,MEM_RELEASE);
-    }
-#elif defined(__unix__)
-    #include <sys/mman.h>
-    void* OSMemoryAllocate(size_t Size)
-    {
-        void* Pointer = mmap(NULL,Size,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
-        if(Pointer == MAP_FAILED)
-        {
-            return(NULL);
-        }
-        memset(Pointer,0,Size);
-        return(Pointer);
-    }
-    void OSMemoryFree(void* Pointer, size_t Size)
-    {
-        //memset(Pointer,0,Size);
-        munmap(Pointer,Size);
-    }
 #endif
+
 
 int QSCompactPointerPool(const void* X, const void* Y)
 {

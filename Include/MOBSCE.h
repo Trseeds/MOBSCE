@@ -11,6 +11,8 @@ Engine
 #ifndef MOBSCE_H
 #define MOBSCE_H
 
+#define USE_HEAP 0
+
 #include "INCLUDE.h"
 
 typedef struct Engine Engine;
@@ -24,9 +26,9 @@ typedef struct Engine Engine;
 #include "CLOCK.h"
 
 #define MOBSCE_VERSION_RELEASE 0
-#define MOBSCE_VERSION_FEATURE 34
-#define MOBSCE_VERSION_PATCH 1
-#define MOBSCE_VERSION "0.34.1"
+#define MOBSCE_VERSION_FEATURE 35
+#define MOBSCE_VERSION_PATCH 0
+#define MOBSCE_VERSION "0.35.0"
 
 enum Warnings {
 	WARNING_SDL_FAILURE = 21,

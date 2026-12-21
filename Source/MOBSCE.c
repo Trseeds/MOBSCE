@@ -63,6 +63,17 @@ int8 InitSDL(Engine* Engine)
 {
     const char Name[] = "InitSDL";
     const char Parameters[] = "(Engine* Engine: 0x%p)";
+
+    SDL_version SDLV;
+    SDL_GetVersion(&SDLV);
+    if(SDLV.major != 2 || SDLV.minor < 26)
+    {
+        Error Error = {ERROR_SDL_FAILURE,"\0","Incorrect version of SDL!","\0", "\0"};
+        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Engine);
+        snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL version 2.26.0 or greater is required! Current version is %d.%d.%d.",SDLV.major,SDLV.minor,SDLV.patch);
+        ThrowError(&Error,Engine);
+        return(ERROR_SDL_FAILURE);
+    }
     int Result = SDL_Init(SDL_INIT_EVERYTHING);
     if(Result != 0)
     {
@@ -75,6 +86,15 @@ int8 InitSDL(Engine* Engine)
 
     if(Engine->Video.Render)
     {
+        const SDL_version* IMGV = IMG_Linked_Version();
+        if(IMGV->major != 2)
+        {
+            Error Error = {ERROR_SDL_FAILURE,"\0","Incorrect version of SDL_image!","\0", "\0"};
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_image version 2.0.0 or greater is required! Current version is %d.%d.%d.",IMGV->major,IMGV->minor,IMGV->patch);
+            ThrowError(&Error,Engine);
+            return(ERROR_SDL_FAILURE);
+        }
         Result = IMG_Init(Engine->Video.ImageFormats);
         if(Result != Engine->Video.ImageFormats)
         {
@@ -89,6 +109,15 @@ int8 InitSDL(Engine* Engine)
 
     if(Engine->Audio.Audiate)
     {
+        const SDL_version* MIXV = Mix_Linked_Version();
+        if(MIXV->major != 2)
+        {
+            Error Error = {ERROR_SDL_FAILURE,"\0","Incorrect version of SDL_mixer!","\0", "\0"};
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_mixer version 2.0.0 or greater is required! Current version is %d.%d.%d.",MIXV->major,MIXV->minor,MIXV->patch);
+            ThrowError(&Error,Engine);
+            return(ERROR_SDL_FAILURE);
+        }
         Result = Mix_Init(Engine->Audio.Codecs);
         if(Result != Engine->Audio.Codecs || Result == 0)
         {
