@@ -8,6 +8,3 @@ Engine
 
 A game/generic engine that aims to be relatively light and portable.
 Requires SDL2 and some satellites.
-
-GAME.c is placeholder code, and probably a decent reference on 
-how things work while I put off writing documentation.
