@@ -4,14 +4,14 @@
     #include <sys/timeb.h>
     int64 OSGetRealTime()
     {
-        struct _timeb TB;
-        _ftime_s(&TB);
-        return(TB.time);
+        struct __timeb64 TB;
+        _ftime64(&TB);
+        return((int64)TB.time);
     }
     int64 OSGetRealTimeMS()
     {
-        struct _timeb TB;
-        _ftime_s(&TB);
+        struct __timeb64 TB;
+        _ftime64(&TB);
         return((int64)TB.time * 1000 + TB.millitm);
     }
 #elif defined(__unix__)
@@ -25,7 +25,7 @@
         struct timespec TS;
         if(timespec_get(&TS, TIME_UTC))
         {
-            return(TS.tv_sec * 1000 + TS.tv_nsec / 1000000);
+            return((int64)TS.tv_sec * 1000 + (int64)TS.tv_nsec / 1000000);
         }
         return(ERROR_TIME_FAILURE);
     }

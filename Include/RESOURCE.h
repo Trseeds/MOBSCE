@@ -15,6 +15,8 @@ typedef struct Sound Sound;
 typedef struct Music Music;
 typedef struct Texture Texture;
 
+typedef struct Palette Palette;
+
 #define STRING_BUFFER_SIZE 5120
 
 typedef struct Pool {

@@ -11,6 +11,25 @@
 #define ANGLE_NOCHANGE 0
 #define MAX_PALS (uint8)UNSIGNED_TYPE_MAX_VAL
 #define MAX_PAL_COLORS (uint8)UNSIGNED_TYPE_MAX_VAL
+#define MAX_DISPLAYMODES (uint8)UNSIGNED_TYPE_MAX_VAL
+
+typedef struct Palette {
+	uint8 NumberOfColors;
+	Color Colors[MAX_PAL_COLORS];
+} Palette;
+
+typedef struct DisplayInfo {
+	char Name[STRING_BUFFER_SIZE];
+	uint8 Index;
+	Vector2 Position; //SDL arranges displays in a virtual space relative to the primary display. 
+	Vector2 Dimensions;
+	uint16 RefreshRate;
+	uint32 ColorDepth;
+	FVector3 DPI;
+	SDL_DisplayMode CurrentMode;
+	uint8 NumberOfModes;
+	SDL_DisplayMode Modes[MAX_DISPLAYMODES];
+} DisplayInfo;
 
 enum SpriteFlip {
 	FLIP_H = SDL_FLIP_HORIZONTAL,
@@ -26,6 +45,8 @@ typedef struct Video {
 	bool Render;
 } Video;
 
+uint8 GetNumberOfDisplays(Engine* Engine);
+void GetDisplayInfo(DisplayInfo* DisplayInfo, uint8 DisplayNumber, Engine* Engine);
 handle CreateMWindow(char* WindowTitle, char* WindowIconPath, Vector2 Dimensions, Vector2 Position, uint16 WindowFlags, uint16 RendererFlags, Engine* Engine);
 void DestroyMWindow(Window* Window, Engine* Engine);
 int8 DrawSprite(Sprite* Sprite, Engine* Engine);

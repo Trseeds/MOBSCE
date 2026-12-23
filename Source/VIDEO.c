@@ -1,9 +1,123 @@
 #include "MOBSCE.h"
 
+uint8 GetNumberOfDisplays(Engine* Engine)
+{
+    const char Name[] = "GetNumberOfDisplays";
+    const char Parameters[] = "(Engine* Engine: 0x%p)";
+    if(Engine)
+    {
+        int Result = SDL_GetNumVideoDisplays();
+        if(Result < 0)
+        {
+            Error Error = {WARNING_SDL_FAILURE,"\0","Failed to enumerate displays.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_GetNumVideoDisplays failed and returned %d",Result);
+            ThrowWarning(&Error,Engine);
+            return(0);
+        }
+    }
+    return(ERROR_INVALID_ENGINE);
+}
+
+void GetDisplayInfo(DisplayInfo* DisplayInfo, uint8 DisplayIndex, Engine* Engine)
+{
+    const char Name[] = "GetDisplayInfo";
+    const char Parameters[] = "(DisplayInfo* DisplayInfo: 0x%p, uint8 DisplayIndex: %d, Engine* Engine: 0x%p)";
+    if(Engine)
+    {
+        if(DisplayInfo == NULL)
+        {
+            Error Error = {WARNING_INVALID_PARAMETER,"\0","DisplayInfo is invalid.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,DisplayInfo,DisplayIndex,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"DisplayInfo is NULL.");
+            ThrowWarning(&Error,Engine);
+            return;
+        }
+
+        const void* Name = SDL_GetDisplayName(DisplayIndex);
+        if(Name == NULL)
+        {
+            Error Error = {WARNING_SDL_FAILURE,"\0","Failed to get display name.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,DisplayInfo,DisplayIndex,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_GetDisplayName failed and returned 0x%p",Name);
+            ThrowWarning(&Error,Engine);
+        }
+        else
+        {
+            memcpy(DisplayInfo->Name,Name,strlen(Name));
+        }
+
+        DisplayInfo->Index = DisplayIndex;
+        SDL_Rect Source;
+        int Result = SDL_GetDisplayBounds(DisplayIndex,&Source);
+        if(Result < 0)
+        {
+            Error Error = {WARNING_SDL_FAILURE,"\0","Failed to get display bounds.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,DisplayInfo,DisplayIndex,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_GetDisplayBounds failed and returned %d",Result);
+            ThrowWarning(&Error,Engine);
+        }
+        DisplayInfo->Position.X = Source.x;
+        DisplayInfo->Position.Y = Source.y;
+        DisplayInfo->Dimensions.X = Source.w - Source.x;
+        DisplayInfo->Dimensions.Y = Source.h - Source.y;
+
+        Result = SDL_GetCurrentDisplayMode(DisplayIndex,&DisplayInfo->CurrentMode);
+        if(Result < 0)
+        {
+            Error Error = {WARNING_SDL_FAILURE,"\0","Failed to get display mode.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,DisplayInfo,DisplayIndex,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_GetCurrentDisplayMode failed and returned %d",Result);
+            ThrowWarning(&Error,Engine);
+        }
+        DisplayInfo->ColorDepth = DisplayInfo->CurrentMode.format;
+        DisplayInfo->RefreshRate = DisplayInfo->CurrentMode.refresh_rate;
+        
+        Result = SDL_GetDisplayDPI(DisplayIndex,&DisplayInfo->DPI.Z,&DisplayInfo->DPI.X,&DisplayInfo->DPI.Y);
+        if(Result < 0)
+        {
+            Error Error = {WARNING_SDL_FAILURE,"\0","Failed to get display DPI.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,DisplayInfo,DisplayIndex,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_GetDisplayDPI failed and returned %d",Result);
+            ThrowWarning(&Error,Engine);
+        }
+
+        Result = SDL_GetNumDisplayModes(DisplayIndex);
+        if(Result < 1)
+        {
+            Error Error = {WARNING_SDL_FAILURE,"\0","Failed to enumerate display modes.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,DisplayInfo,DisplayIndex,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_GetNumDisplayModes failed and returned %d",Result);
+            ThrowWarning(&Error,Engine);
+            return;
+        }
+        DisplayInfo->NumberOfModes = Result;
+        for(int i = 0; i < DisplayInfo->NumberOfModes; i++)
+        {
+            Result = SDL_GetDisplayMode(DisplayIndex,i,&DisplayInfo->Modes[i]);
+            if(Result < 0)
+            {
+                Error Error = {WARNING_SDL_FAILURE,"\0","Failed to get display mode.","\0","\0"};
+                snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+                snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,DisplayInfo,DisplayIndex,Engine);
+                snprintf(Error.Description,STRING_BUFFER_SIZE,"SDL_GetDisplayMode with mode index %d failed and returned %d",i,Result);
+                ThrowWarning(&Error,Engine);
+            }
+        }
+    }
+}
+
 handle CreateMWindow(char* WindowTitle, char* WindowIconPath, Vector2 Dimensions, Vector2 Position, uint16 WindowFlags, uint16 RendererFlags, Engine* Engine)
 {
     const char Name[] = "CreateMWindow";
-    const char Parameters[] = "char* WindowTitle: \"%s\", char* WindowIconPath: \"%s\", Vector2 Dimensions: 0x%p, Vector2 Position: 0x%p, uint16 WindowFlags: %d, uint16 RendererFlags: %d, Engine* Engine: 0x%p";
+    const char Parameters[] = "(char* WindowTitle: \"%s\", char* WindowIconPath: \"%s\", Vector2 Dimensions: 0x%p, Vector2 Position: 0x%p, uint16 WindowFlags: %d, uint16 RendererFlags: %d, Engine* Engine: 0x%p)";
     if(Engine)
     {
         Window* NW = CreateObject(&Engine->Video.Windows,&Engine->Video.WindowReferences,Engine);
