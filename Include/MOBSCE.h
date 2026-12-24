@@ -33,8 +33,8 @@ typedef struct Engine Engine;
 
 #define MOBSCE_VERSION_MAJOR 0
 #define MOBSCE_VERSION_MINOR 37
-#define MOBSCE_VERSION_PATCH 1
-#define MOBSCE_VERSION "0.37.1"
+#define MOBSCE_VERSION_PATCH 2
+#define MOBSCE_VERSION "0.37.2"
 
 enum Warnings {
 	WARNING_SDL_FAILURE = 21,

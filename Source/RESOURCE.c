@@ -458,7 +458,7 @@ handle CreateMusic(char* File, char* OName, Engine* Engine)
 handle CreateTexture(char* File, char* OName, bool IsPaletted, uint8 NumberOfPalettes, Palette* Palettes, Window* Window, Engine* Engine)
 {
     const char Name[] = "CreateTexture";
-    const char Parameters[] = "(char* File: \"0x%s\", char* OName: \"0x%s\", bool IsPaletted: %d, uint8 NumberOfPalettes: %d, Palette* Palettes: 0x%p, Window* Window: 0x%p, Engine* Engine: 0x%p)";
+    const char Parameters[] = "(char* File: \"%s\", char* OName: \"%s\", bool IsPaletted: %d, uint8 NumberOfPalettes: %d, Palette* Palettes: 0x%p, Window* Window: 0x%p, Engine* Engine: 0x%p)";
     if(Engine)
     {
         if(!Window)
