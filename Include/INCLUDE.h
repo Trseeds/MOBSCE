@@ -2,10 +2,10 @@
 #define INCLUDE_H
 
 #include <SDL.h>
-#if SDL_VERSION_MAJOR != 2
+#if SDL_MAJOR_VERSION != 2
     #error "SDL 2 is required! Version 2.26.0 or greater is required."
 #endif
-#if SDL_VERSION_MINOR < 26
+#if SDL_MINOR_VERSION < 26
     #error "SDL 2 version 2.26.0 or greater is required!"
 #endif
 #include <SDL_mixer.h>
