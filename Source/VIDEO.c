@@ -247,26 +247,51 @@ int8 DrawSprite(Sprite* Sprite, Engine* Engine)
 
         if(Sprite->TextureReference == SENTINEL_HANDLE || Sprite->TextureID == SENTINEL_ID)
         {
-            //error
+            Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid sprite texture.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Sprite,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"Sprite texture is invalid.");
+            ThrowWarning(&Error,Engine);
+            return(WARNING_INVALID_PARAMETER);
         }
         if(Sprite->WindowReference == SENTINEL_HANDLE || Sprite->WindowID == SENTINEL_ID)
         {
-            //error
+            Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid sprite window.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Sprite,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"Sprite window is invalid.");
+            ThrowWarning(&Error,Engine);
+            return(WARNING_INVALID_PARAMETER);
         }
         Window* SW = ((Window**)(Engine->Video.WindowReferences.BasePointer))[Sprite->WindowReference];
         if(SW->ID != Sprite->WindowID)
         {
-            //error
+            Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid sprite window.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Sprite,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"Sprite window is not what was expected.");
+            ThrowWarning(&Error,Engine);
+            return(WARNING_INVALID_PARAMETER);
         }
         Texture* ST = ((Texture**)(SW->TextureReferences.BasePointer))[Sprite->TextureReference];
         if(ST->ID != Sprite->TextureID)
         {
-            //error
+            Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid sprite texture.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Sprite,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"Sprite texture is not what was expected.");
+            ThrowWarning(&Error,Engine);
+            return(WARNING_INVALID_PARAMETER);
         }
         SDL_Renderer* SR = SW->Renderer;
         if(!SR)
         {
-            //error
+            Error Error = {WARNING_INVALID_PARAMETER,"\0","Invalid sprite renderer.","\0","\0"};
+            snprintf(Error.Thrower,STRING_BUFFER_SIZE,"%s",Name);
+            snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Sprite,Engine);
+            snprintf(Error.Description,STRING_BUFFER_SIZE,"Sprite window renderer is NULL.");
+            ThrowWarning(&Error,Engine);
+            return(WARNING_INVALID_PARAMETER);
         }
 
         SpriteRenderParameters* RP = &Sprite->RenderParameters;

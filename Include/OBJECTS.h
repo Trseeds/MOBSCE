@@ -8,7 +8,14 @@
 #include "INPUT.h"
 #include "VIDEO.h"
 
-#define OBJECT_NAME_SIZE 128
+#define OBJECT_NAME_SIZE 128 //How many characters long an object's Name can be.
+
+typedef struct Object { //Use for handling untyped objects. All objects have this header.
+	bool IsUsed; //Is it alive?
+	id ID; //Unique and >0.
+	handle ReferenceIndex; //Index into the References pool.
+	char Name[OBJECT_NAME_SIZE];
+} Object;
 
 typedef struct Window {
 	bool IsUsed;
@@ -16,16 +23,16 @@ typedef struct Window {
 	handle ReferenceIndex;
 	char Name[OBJECT_NAME_SIZE];
 
-	uint32 EventID;
-	char WindowIconPath[STRING_BUFFER_SIZE];
+	uint32 EventID; //ID used by SDL for events belonging to certain windows.
+	char WindowIconPath[STRING_BUFFER_SIZE]; //Path to the image file used for the icon.
 	SDL_Window* Window;
 	SDL_Renderer* Renderer;
-	uint16 RendererFlags;
-	uint16 WindowFlags;
+	uint16 RendererFlags; //SDL_RENDERPRESENT flags ORed together.
+	uint16 WindowFlags; //SDL_WINDOW flags ORed together
 	Vector2 Position;
-	Vector2 Dimensions;
-	Vector2 RendererDimensions;
-	bool FixedRendererDimensions;
+	Vector2 Dimensions; //Pysical Dimensions
+	Vector2 RendererDimensions; //Logical dimensions
+	bool FixedRendererDimensions; //If set, the renderer will not resize.
 	bool IsFocused;
 
 	Pool Textures;
@@ -42,22 +49,21 @@ typedef struct Actor {
 
 	FVector2 Position;
 	Vector2 Dimensions;
-	int32 Voice;
-	void (*Routine)(struct Actor*, Engine*);
-	void* CustomData;
+	void (*Routine)(struct Actor*, Engine*); //Blindly run by the Engine once per tick. Not run if NULL.
+	void* CustomData; //User handled. Passed to ActorFreeFunction upon Actor death.
 } Actor;
 
-typedef struct SpriteRenderParameters {
-	SDL_Texture* Texture; //this can be a raw SDL_Texture* because SDL handles it and they don't move.
-	Vector3 Position;
-	Vector4 Origin;
-	Vector2 Dimensions;
-	uint8 Transparency;
-	double Angle;
-	uint8 Flip;
-	Color Tint;
-	uint8 PaletteIndex;
-	bool Visible;
+typedef struct SpriteRenderParameters { //Parameters used directly by the renderer.
+	SDL_Texture* Texture;
+	Vector3 Position; //Destination position.
+	Vector4 Origin; //Source rectangle inside the texture.
+	Vector2 Dimensions; //Destination size.
+	uint8 Transparency; //0-255 Alpha modulation.
+	double Angle; //0-360 rotation.
+	uint8 Flip; //See flip enums in VIDEO.h.
+	Color Tint; //0-255 color modulation for each channel.
+	uint8 PaletteIndex; //Index of the desired palette if paletting is used.
+	bool Visible; //If not set, rendering is skipped.
 } SpriteRenderParameters;
 
 typedef struct Sprite {
@@ -68,12 +74,12 @@ typedef struct Sprite {
 
 	handle WindowReference;
 	id WindowID;
-	handle TextureReference; //this cannot be a Texture* because I handle it and I'm clumsy
+	handle TextureReference;
 	id TextureID;
 	SpriteRenderParameters RenderParameters;
 } Sprite;
 
-typedef struct Timer {
+typedef struct Timer { //See CLOCK.h.
 	bool IsUsed;
 	id ID;
 	handle ReferenceIndex;
@@ -81,25 +87,25 @@ typedef struct Timer {
 
 	uint8 TimerType;
 	uint8 UnitType;
-	bool Expired;
-	uint64 Counter;
-	uint64 StopAt;
+	uint64 Counter; //Counts. In UnitTypes.
+	uint64 StopAt; //Stop timing if counter is equal to StopAt.
+	bool Expired; //The timer is done if set.
 } Timer;
 
-typedef struct Gamepad {
+typedef struct Gamepad { //See BUTTONS.h.
 	bool IsUsed;
 	id ID;
 	handle ReferenceIndex;
 	char Name[OBJECT_NAME_SIZE];
 
 	SDL_GameController* Gamepad;
-	uint8 PreviousState[NUM_GAMEPAD_BUTTONS];
-	double PreviousTriggersState[NUM_GAMEPAD_TRIGGERS];
+	uint8 PreviousState[NUM_GAMEPAD_BUTTONS]; //Internal
+	double PreviousTriggersState[NUM_GAMEPAD_TRIGGERS]; //Internal
 	bool ButtonsUp[NUM_GAMEPAD_BUTTONS];
 	bool ButtonsDown[NUM_GAMEPAD_BUTTONS];
-	double Triggers[NUM_GAMEPAD_TRIGGERS];
+	double Triggers[NUM_GAMEPAD_TRIGGERS]; //0.00 - 1.00
 	bool TriggersUp[NUM_GAMEPAD_TRIGGERS];
-	double Sticks[NUM_GAMEPAD_AXES];
+	double Sticks[NUM_GAMEPAD_AXES]; //-1.00 - 1.00.
 } Gamepad;
 
 typedef struct Texture {
@@ -108,11 +114,11 @@ typedef struct Texture {
 	handle ReferenceIndex;
 	char Name[OBJECT_NAME_SIZE];
 
-	bool IsPaletted;
+	bool IsPaletted; //If set, texture paletting will be used.
 	uint8 NumberOfPalettes;
-	SDL_Texture* Texture; //non paletted
-	SDL_Texture* TextureVariants[MAX_PALS]; //pre-rendered paletted
-	char File[STRING_BUFFER_SIZE];
+	SDL_Texture* Texture; //Original non-paletted source texture.
+	SDL_Texture* TextureVariants[MAX_PALS]; //Paletted variants of the source texture.
+	char File[STRING_BUFFER_SIZE]; //Path to the file from which the source texture was derived.
 } Texture;
 
 typedef struct Sound {
@@ -122,7 +128,7 @@ typedef struct Sound {
 	char Name [OBJECT_NAME_SIZE];
 
 	Mix_Chunk* Sound;
-	char File[STRING_BUFFER_SIZE];
+	char File[STRING_BUFFER_SIZE]; //Path to the file from which the sound was derived.
 } Sound;
 
 typedef struct Music {
@@ -132,14 +138,7 @@ typedef struct Music {
 	char Name [OBJECT_NAME_SIZE];
 
 	Mix_Music* Music;
-	char File[STRING_BUFFER_SIZE];
+	char File[STRING_BUFFER_SIZE]; //Path to the file from which the music was derived.
 } Music;
-
-typedef struct Object { //use for handling void* structs generically
-	bool IsUsed;
-	id ID;
-	handle ReferenceIndex;
-	char Name[OBJECT_NAME_SIZE];
-} Object;
 
 #endif

@@ -1,3 +1,11 @@
+/*
+Most public input state in Engine.Input is an array of booleans. These enums are indeces into those arrays.
+If you wanted to know if the A key was pressed, you would access Engine.Input.KeysDown[K_A].
+If it is true, the A key is pressed. If it is false, the A key is not pressed.
+KeysUp tells you if a button was just released. This pattern applies to all inputs.
+Mouse coordinates are in pixels relative to the topleft corner of the window it currently resides in.
+*/
+
 #ifndef BUTTONS_H
 #define BUTTONS_H
 
@@ -81,7 +89,7 @@ enum Keys {
 	K_PRINTSCREEN = SDL_SCANCODE_PRINTSCREEN,
 	K_SCROLLLOCK = SDL_SCANCODE_SCROLLLOCK,
 	K_PAUSE = SDL_SCANCODE_PAUSE,
-	K_TILDA = SDL_SCANCODE_GRAVE,
+	K_TILDE = SDL_SCANCODE_GRAVE,
 	K_MINUS = SDL_SCANCODE_MINUS,
 	K_EQUAL = SDL_SCANCODE_EQUALS,
 	K_BACKSPACE = SDL_SCANCODE_BACKSPACE,
@@ -118,6 +126,14 @@ enum Keys {
 	K_RIGHT = SDL_SCANCODE_RIGHT
 };
 
+/*
+Binds in order of: Xbox, Playstation, Nintendo.
+FB - Face Button - A/B/X/Y, Cross/Circle/Square/Triangle, B/A/Y/X.
+DP - Direction Pad - Up/Down/Left/Right.
+BPR - Bumper - LB/RB, L1/R1, L/R.
+STKDWN - Pressed in joystick - LS/RS, L3/R3, L3/R3.
+TRGR - Pull Triggers. - LT/RT, L2/R2, ZL/ZR.
+*/
 enum GamepadButtons {
     GP_FB_RIGHT,
     GP_FB_BOTTOM,

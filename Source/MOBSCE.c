@@ -41,7 +41,16 @@ void ThrowWarning(Error* Warning, Engine* Engine)
 
 id GetNewObjectID(Engine* Engine)
 {
-    return(++Engine->IDCounter); //never return id 0.
+    const char Name[] = "GetNewObjectID";
+    const char Parameters[] = "(Engine* Engine: 0x%p)";
+    if(Engine->IDCounter == (id)UNSIGNED_TYPE_MAX_VAL)
+    {
+        Error Error = {ERROR_ID_OVERFLOW,"\0","The ID counter has overflown!","\0", "\0"};
+        snprintf(Error.Parameters,STRING_BUFFER_SIZE,Parameters,Engine);
+        snprintf(Error.Description,STRING_BUFFER_SIZE,"The ID counter has reached the maximum value that the id type can store. (%llu)",Engine->IDCounter);
+        ThrowError(&Error,Engine);
+    }
+    return(++Engine->IDCounter);
 }
 
 int64 LinearMap(int64 Number, int64 DomainMin, int64 DomainMax, int64 RangeMin, int64 RangeMax)
